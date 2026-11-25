@@ -344,3 +344,11 @@ figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .console-out { color: var(--text); }
 .console-err { color: var(--bad); border-top: 1px dashed var(--line); }
 .run-help { color: var(--text-2); margin: 8px 0 12px; line-height: 1.5; }
+
+/* Shown when Rust is not installed */
+.rust-missing {
+  margin: 12px 26px 0; padding: 12px 16px; border-radius: 8px; line-height: 1.5;
+  background: var(--warn-soft, rgba(255, 209, 102, .12)); border: 1px solid var(--warn); color: var(--text);
+}
+.rust-missing ol { margin: 6px 0 10px; padding-left: 22px; }
+.rust-missing a { color: var(--accent-2); }

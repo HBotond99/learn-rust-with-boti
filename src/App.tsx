@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { allConcepts, chapters, courseTitle, findConcept } from "./course";
-import { AppState, emptyState, loadState, saveState, toolchainVersion } from "./backend";
+import { AppState, emptyState, inTauri, loadState, saveState, toolchainVersion } from "./backend";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import ProgressBar from "./components/ProgressBar";
 import Sidebar from "./components/Sidebar";
 import SlideView from "./components/SlideView";
@@ -75,6 +76,7 @@ export default function App() {
       <Sidebar chapters={chapters} current={concept?.id} completed={s.completed} onSelect={select} onUnmark={unmark} />
 
       <main className="lesson">
+        {toolchain.startsWith("rustc not found") && <RustMissing onRetry={() => toolchainVersion().then(setToolchain)} />}
         {concept ? (
           <>
             <div className="lesson-head">
@@ -170,6 +172,27 @@ export default function App() {
           ⇤ Cheat sheet
         </button>
       )}
+    </div>
+  );
+}
+
+/** Shown when `rustc` isn't on PATH, e.g. on a friend's PC: lessons work, but Run / Check need Rust. */
+function RustMissing({ onRetry }: { onRetry: () => void }) {
+  const open = (url: string) => (inTauri ? openUrl(url) : window.open(url, "_blank"));
+  return (
+    <div className="rust-missing">
+      <b>Rust isn't installed yet.</b> You can read all the slides, but <b>▶ Run</b> and <b>✓ Check solution</b> compile
+      your code with Rust. To install it (one time, about 10 minutes):
+      <ol>
+        <li>
+          Download and run <code>rustup-init.exe</code> from{" "}
+          <a href="#" onClick={(e) => { e.preventDefault(); open("https://rustup.rs"); }}>rustup.rs</a>. Press{" "}
+          <b>Enter</b> to accept the defaults.
+        </li>
+        <li>If it offers to install the Visual Studio C++ Build Tools, say yes: Rust needs them on Windows.</li>
+        <li>Close and reopen this app, or press Check again.</li>
+      </ol>
+      <button onClick={onRetry}>Check again</button>
     </div>
   );
 }

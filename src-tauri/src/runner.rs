@@ -190,9 +190,36 @@ edition = \"2024\"
     Ok(result)
 }
 
+/// `cargo`/`rustc` from PATH, or from rustup's default `~/.cargo/bin` when PATH doesn't have it yet
+/// (rustup only updates PATH for programs started *after* the install).
+fn tool(name: &str) -> std::path::PathBuf {
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    let on_path = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).any(|d| d.join(&exe).is_file()))
+        .unwrap_or(false);
+    if !on_path {
+        let home = std::env::var_os("CARGO_HOME").map(std::path::PathBuf::from).or_else(|| {
+            std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+                .map(|h| std::path::PathBuf::from(h).join(".cargo"))
+        });
+        if let Some(candidate) = home.map(|h| h.join("bin").join(&exe)).filter(|c| c.is_file()) {
+            return candidate;
+        }
+    }
+    exe.into()
+}
+
 fn cargo_command() -> Command {
     #[allow(unused_mut)]
-    let mut cmd = Command::new("cargo");
+    let mut cmd = Command::new(tool("cargo"));
+    // cargo itself needs to find rustc: make sure ~/.cargo/bin is on the child's PATH
+    if let Some(dir) = tool("cargo").parent().filter(|d| !d.as_os_str().is_empty()) {
+        let mut paths: Vec<_> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+        paths.insert(0, dir.to_path_buf());
+        if let Ok(joined) = std::env::join_paths(paths) {
+            cmd.env("PATH", joined);
+        }
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -203,7 +230,7 @@ fn cargo_command() -> Command {
 }
 
 pub fn toolchain_version() -> String {
-    let mut cmd = Command::new("rustc");
+    let mut cmd = Command::new(tool("rustc"));
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
