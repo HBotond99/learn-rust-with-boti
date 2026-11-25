@@ -1,0 +1,32 @@
+[
+  {
+    "title": "spawn + join",
+    "code": "let h = thread::spawn(move || {\n    compute(samples)          // owns samples\n});\nlet result = h.join().unwrap(); // Err if the thread panicked",
+    "explain": "spawn starts an OS thread and returns a JoinHandle<T>. join waits and returns the closure's value.",
+    "embedded": "No OS threads in bare-metal no_std: use interrupts or an async executor. std::thread works on esp-idf (FreeRTOS)."
+  },
+  {
+    "title": "move closures",
+    "code": "let buf = vec![0u16; 256];\nthread::spawn(move || process(&buf));\n// buf is gone here: E0382 if used",
+    "explain": "A spawned thread may outlive the caller, so it must own what it uses (E0373 otherwise). move transfers ownership.",
+    "embedded": "Same rule as handing a buffer to DMA: once given away, you can't touch it."
+  },
+  {
+    "title": "mpsc channel",
+    "code": "let (tx, rx) = mpsc::channel();\nthread::spawn(move || tx.send(block).unwrap());\nfor block in rx { /* ends when all tx dropped */ }",
+    "explain": "send moves the value into the queue. recv blocks, try_recv doesn't, iterating ends when every sender is gone.",
+    "embedded": "embassy_sync::channel::Channel<M, T, N>: fixed capacity, no heap, usable from tasks."
+  },
+  {
+    "title": "Multiple producers",
+    "code": "for id in 0..n {\n    let tx = tx.clone();\n    thread::spawn(move || tx.send((id, read(id))).unwrap());\n}\ndrop(tx);   // or rx never ends\nlet mut v: Vec<_> = rx.iter().collect();\nv.sort();   // arrival order is not defined",
+    "explain": "Clone the sender per thread, drop the original. Tag messages with an index and sort if order matters.",
+    "embedded": ""
+  },
+  {
+    "title": "Scoped threads",
+    "code": "thread::scope(|s| {\n    for strip in img.chunks_mut(w * rows) {\n        let f = &f;\n        s.spawn(move || f(strip));\n    }\n}); // all joined here; img usable again",
+    "explain": "Threads inside a scope may borrow locals (even &mut) because they're joined before the scope ends.",
+    "embedded": "chunks_mut / split_at_mut give disjoint &mut halves: the basis of ping-pong DMA buffers."
+  }
+]

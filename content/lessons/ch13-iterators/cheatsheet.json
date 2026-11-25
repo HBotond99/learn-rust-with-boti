@@ -1,0 +1,38 @@
+[
+  {
+    "title": "The Iterator trait",
+    "code": "impl Iterator for Ramp {\n    type Item = u16;\n    fn next(&mut self) -> Option<u16> {\n        let cur = self.next?;\n        self.next = cur.checked_add(self.step).filter(|&n| n <= self.stop);\n        Some(cur)\n    }\n}",
+    "explain": "Implement next() and you get map, filter, zip, take, sum, collect… for free. None means done.",
+    "embedded": "Signal generators, ADC drivers and packet parsers can all expose an Iterator."
+  },
+  {
+    "title": "iter / iter_mut / into_iter",
+    "code": "for s in v.iter() {}      // &T   (for s in &v)\nfor s in v.iter_mut() {}  // &mut T (for s in &mut v)\nfor s in v.into_iter() {} // T, consumes v",
+    "explain": "Borrow, mutably borrow, or consume the collection.",
+    "embedded": ""
+  },
+  {
+    "title": "Lazy adapters, consuming methods",
+    "code": "let ok: Vec<u16> = raw.iter().copied()\n    .filter(|&s| s != 4095)\n    .map(|s| s >> 2)\n    .collect();\nlet n = raw.iter().filter(|&&s| s > 3000).count();",
+    "explain": "map/filter/zip/take do nothing until a consumer (collect, sum, count, fold, for) pulls items.",
+    "embedded": "Infinite sources are fine: .take(n) decides how much is computed."
+  },
+  {
+    "title": "FIR filter",
+    "code": "let y: Vec<f32> = x.windows(h.len())\n    .map(|w| w.iter().zip(h).map(|(s, t)| s * t).sum())\n    .collect();",
+    "explain": "windows(k) gives n-k+1 overlapping slices; zip stops at the shorter side, so no out-of-bounds reads.",
+    "embedded": "On the ESP32-C3 (no FPU) use i32 / Q15 taps with the same chain."
+  },
+  {
+    "title": "2D kernels with flat_map",
+    "code": "let out: Vec<u8> = (0..h)\n    .flat_map(|y| (0..w).map(move |x| (x, y)))\n    .map(|(x, y)| (conv(x, y) / div).clamp(0, 255) as u8)\n    .collect();",
+    "explain": "Row-major traversal without index bookkeeping. The inner closure needs move to capture y.",
+    "embedded": "Replicate border: x.clamp(0, w - 1) keeps flat images flat."
+  },
+  {
+    "title": "fold for running state",
+    "code": "let (lo, hi) = s.iter().fold((f32::MAX, f32::MIN),\n    |(lo, hi), &x| (lo.min(x), hi.max(x)));",
+    "explain": "fold threads an accumulator through every item and returns it at the end.",
+    "embedded": "Peak-to-peak, min/max, checksums (CRC/XOR) in one pass."
+  }
+]

@@ -1,0 +1,178 @@
+{
+  "title": "Learn Rust with Boti",
+  "board": "ESP32-C3 SuperMini (RISC-V, 160 MHz, 400 KB SRAM, no FPU)",
+  "chapters": [
+    {
+      "number": 1, "title": "Getting Started",
+      "theme": "Toolchain, cargo, and what changes when there is no operating system",
+      "concepts": [
+        { "id": "ch01-getting-started", "title": "Rust, Cargo & the bare-metal mindset" }
+      ]
+    },
+    {
+      "number": 2, "title": "A First Program",
+      "theme": "Instead of a guessing game: a serial-console calibration wizard",
+      "concepts": [
+        { "id": "ch02-calibration-wizard", "title": "Reading input, parsing, comparing" }
+      ]
+    },
+    {
+      "number": 3, "title": "Common Programming Concepts",
+      "theme": "ADC readings, timer ticks, pixels and a thermostat",
+      "concepts": [
+        { "id": "ch03-variables", "title": "Variables, Mutability & Constants" },
+        { "id": "ch03-types", "title": "Data Types: integers, overflow, floats, arrays" },
+        { "id": "ch03-functions-control", "title": "Functions & Control Flow" }
+      ]
+    },
+    {
+      "number": 4, "title": "Understanding Ownership",
+      "theme": "Who owns the DMA buffer? Peripherals as unique values",
+      "concepts": [
+        { "id": "ch04-ownership", "title": "Ownership & moves" },
+        { "id": "ch04-borrowing", "title": "References & borrowing" },
+        { "id": "ch04-slices", "title": "Slices: windows into sample buffers" }
+      ]
+    },
+    {
+      "number": 5, "title": "Structs",
+      "theme": "A PID controller and a motor model",
+      "concepts": [
+        { "id": "ch05-structs", "title": "Defining structs" },
+        { "id": "ch05-methods", "title": "Methods: a PID controller" }
+      ]
+    },
+    {
+      "number": 6, "title": "Enums & Pattern Matching",
+      "theme": "State machines for an infusion pump",
+      "concepts": [
+        { "id": "ch06-enums", "title": "Enums & Option" },
+        { "id": "ch06-match", "title": "match, if let, let-else" }
+      ]
+    },
+    {
+      "number": 7, "title": "Packages, Crates & Modules",
+      "theme": "Layering firmware: PAC → HAL → driver → application",
+      "concepts": [
+        { "id": "ch07-modules", "title": "Modules, paths & visibility" }
+      ]
+    },
+    {
+      "number": 8, "title": "Common Collections",
+      "theme": "Vec vs heapless::Vec, strings over UART, histograms",
+      "concepts": [
+        { "id": "ch08-vec", "title": "Vectors & ring buffers" },
+        { "id": "ch08-strings", "title": "Strings & UTF-8 on the wire" },
+        { "id": "ch08-hashmap", "title": "HashMap: an image histogram" }
+      ]
+    },
+    {
+      "number": 9, "title": "Error Handling",
+      "theme": "Sensor faults without crashing the device",
+      "concepts": [
+        { "id": "ch09-panic", "title": "panic! and when it is acceptable" },
+        { "id": "ch09-result", "title": "Result and the ? operator" }
+      ]
+    },
+    {
+      "number": 10, "title": "Generics, Traits & Lifetimes",
+      "theme": "One sensor driver for every microcontroller",
+      "concepts": [
+        { "id": "ch10-generics", "title": "Generic types: filters for any sample type" },
+        { "id": "ch10-traits", "title": "Traits: the embedded-hal contract" },
+        { "id": "ch10-lifetimes", "title": "Lifetimes: zero-copy packet parsing" }
+      ]
+    },
+    {
+      "number": 11, "title": "Writing Automated Tests",
+      "theme": "Testing firmware logic on the PC with mock hardware",
+      "concepts": [
+        { "id": "ch11-tests", "title": "Unit & integration tests with mocks" }
+      ]
+    },
+    {
+      "number": 12, "title": "An I/O Project",
+      "theme": "A command-line image tool: PGM in, equalized PGM out",
+      "concepts": [
+        { "id": "ch12-cli-image", "title": "Building imgtool" }
+      ]
+    },
+    {
+      "number": 13, "title": "Iterators & Closures",
+      "theme": "Convolution kernels and FIR filters at zero cost",
+      "concepts": [
+        { "id": "ch13-closures", "title": "Closures: configurable transfer functions" },
+        { "id": "ch13-iterators", "title": "Iterators: FIR filter & 2D convolution" }
+      ]
+    },
+    {
+      "number": 14, "title": "More about Cargo",
+      "theme": "Features per board, size-optimized builds",
+      "concepts": [
+        { "id": "ch14-cargo", "title": "Profiles, features & workspaces" }
+      ]
+    },
+    {
+      "number": 15, "title": "Smart Pointers",
+      "theme": "Sharing a peripheral with an interrupt handler",
+      "concepts": [
+        { "id": "ch15-box-rc", "title": "Box, Rc and when heap is fine" },
+        { "id": "ch15-refcell", "title": "RefCell & Mutex<RefCell<T>> for interrupts" }
+      ]
+    },
+    {
+      "number": 16, "title": "Fearless Concurrency",
+      "theme": "An acquisition → processing → display pipeline",
+      "concepts": [
+        { "id": "ch16-threads", "title": "Threads & channels" },
+        { "id": "ch16-send-sync", "title": "Send, Sync and shared state" }
+      ]
+    },
+    {
+      "number": 17, "title": "Async & Await",
+      "theme": "Embassy: concurrency without an RTOS",
+      "concepts": [
+        { "id": "ch17-async", "title": "Futures, tasks and timers" }
+      ]
+    },
+    {
+      "number": 18, "title": "Object-Oriented Features",
+      "theme": "Trait objects for a plug-in sensor bus",
+      "concepts": [
+        { "id": "ch18-trait-objects", "title": "Trait objects & the state pattern" }
+      ]
+    },
+    {
+      "number": 19, "title": "Patterns & Matching",
+      "theme": "Decoding binary protocol frames",
+      "concepts": [
+        { "id": "ch19-patterns", "title": "Destructuring, guards & bindings" }
+      ]
+    },
+    {
+      "number": 20, "title": "Advanced Features",
+      "theme": "Registers, unsafe and volatile memory",
+      "concepts": [
+        { "id": "ch20-unsafe", "title": "unsafe & memory-mapped registers" },
+        { "id": "ch20-advanced-traits", "title": "Advanced traits & types" },
+        { "id": "ch20-macros", "title": "Macros: a register-definition DSL" }
+      ]
+    },
+    {
+      "number": 21, "title": "Final Project",
+      "theme": "Vision-guided gimbal: camera → tracker → PID → servo",
+      "concepts": [
+        { "id": "ch21-final-project", "title": "Closed-loop visual tracking" }
+      ]
+    },
+    {
+      "number": 22, "title": "On the Metal: ESP32-C3 SuperMini",
+      "theme": "Flash real firmware with esp-hal and probe-rs / espflash",
+      "concepts": [
+        { "id": "ch22-blinky", "title": "no_std, esp-hal & blinky" },
+        { "id": "ch22-adc-pwm", "title": "ADC sampling & PWM motor control" },
+        { "id": "ch22-embassy", "title": "Embassy tasks on real hardware" }
+      ]
+    }
+  ]
+}

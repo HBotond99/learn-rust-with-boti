@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Bare-metal crate attributes",
+    "code": "#![no_std]\n#![no_main]\n\nuse esp_backtrace as _;   // provides #[panic_handler]\n\n#[esp_hal::main]\nfn main() -> ! {\n    loop {}\n}",
+    "explain": "no_std = core only. no_main = the HAL runtime provides the reset handler; the entry macro marks your function. main never returns (`-> !`).",
+    "embedded": "Exactly one #[panic_handler] per binary: esp-backtrace (dev), panic-halt (small), panic-reset (field)."
+  },
+  {
+    "title": "esp-hal 1.x GPIO output",
+    "code": "let p = esp_hal::init(esp_hal::Config::default());\nlet mut led = Output::new(p.GPIO8, Level::High, OutputConfig::default());\nlet delay = Delay::new();\nled.set_low();             // SuperMini LED on (active-low)\ndelay.delay_millis(100);",
+    "explain": "init() hands out every peripheral once; moving GPIO8 into Output means nothing else can drive it.",
+    "embedded": "API changes between esp-hal versions: check the version esp-generate put in Cargo.toml."
+  },
+  {
+    "title": "ESP32-C3 SuperMini pins",
+    "code": "GPIO8   onboard LED (usually active-LOW), strapping\nGPIO9   BOOT button (low at reset = download mode)\nGPIO18/19  USB-Serial-JTAG (don't reuse)\nGPIO0-4 ADC1 inputs\nGPIO2   strapping",
+    "explain": "Strapping pins are sampled at reset; don't hold them at the wrong level during power-up.",
+    "embedded": "No flashing adapter needed: the USB-C port is the chip's own USB-Serial-JTAG."
+  },
+  {
+    "title": "Generate, build, flash",
+    "code": "cargo install esp-generate espflash\nesp-generate --chip esp32c3 blinky\ncd blinky\ncargo run --release        # runner = espflash flash --monitor\n# stuck? hold BOOT, tap RST, release BOOT",
+    "explain": ".cargo/config.toml sets target riscv32imc-unknown-none-elf, the espflash runner and -Tlinkall.x (esp-hal's linker script, so no memory.x).",
+    "embedded": "probe-rs run --chip esp32c3 <elf> uses the same USB port as a JTAG debugger."
+  },
+  {
+    "title": "Active-low wrapper via a trait",
+    "code": "pub struct ActiveLow<P: Pin> { inner: P }\nimpl<P: Pin> Pin for ActiveLow<P> {\n    fn set_high(&mut self) { self.inner.set_low(); }\n    fn set_low(&mut self)  { self.inner.set_high(); }\n    fn is_set_high(&self) -> bool { !self.inner.is_set_high() }\n}",
+    "explain": "The wiring polarity is decided once, at the type level; pattern code only says on/off.",
+    "embedded": "Same trick for inverted relays, open-drain enables, active-low chip selects."
+  },
+  {
+    "title": "Non-blocking tick() with carry-over",
+    "code": "let mut left = elapsed_ms;\nwhile left >= self.remaining_ms {\n    left -= self.remaining_ms;\n    toggle(); // and set the next phase length\n}\nself.remaining_ms -= left;",
+    "explain": "Keeping the leftover time means the period stays exact no matter how irregular the loop is.",
+    "embedded": "Lets several jobs share one super-loop without blocking delays."
+  }
+]

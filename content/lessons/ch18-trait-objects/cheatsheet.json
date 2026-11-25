@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Trait object collection",
+    "code": "let mut bus: Vec<Box<dyn Sensor>> = vec![\n    Box::new(Thermistor { /* … */ }),\n    Box::new(Photodiode { /* … */ }),\n];\nfor s in bus.iter_mut() { s.read(); }",
+    "explain": "dyn Trait = some implementing type chosen at runtime. Always behind a pointer: Box, &, &mut.",
+    "embedded": "&dyn / &mut dyn need no heap; Box<dyn> needs an allocator."
+  },
+  {
+    "title": "Default trait methods",
+    "code": "trait Sensor {\n    fn read(&mut self) -> f32;\n    fn unit(&self) -> &str { \"V\" }  // overridable\n}",
+    "explain": "Shared behaviour without inheritance. Implementors may override.",
+    "embedded": ""
+  },
+  {
+    "title": "Static vs dynamic dispatch",
+    "code": "fn avg<S: Sensor + ?Sized>(s: &mut S) -> f32 // static\nfn poll(bus: &mut [Box<dyn Sensor>])        // dynamic",
+    "explain": "Generics: monomorphised, inlinable, one copy per type. dyn: one copy, vtable call. ?Sized lets S be dyn Sensor too.",
+    "embedded": "Generics in hot control loops; dyn for config/UI/logging where flexibility beats a few cycles."
+  },
+  {
+    "title": "Dyn compatibility",
+    "code": "trait T {\n    fn new_copy(&self) -> Self where Self: Sized; // excluded\n    fn read(&mut self) -> f32;                     // in vtable\n}",
+    "explain": "No `-> Self` and no generic methods in the vtable, or E0038. `where Self: Sized` opts a method out.",
+    "embedded": ""
+  },
+  {
+    "title": "State pattern",
+    "code": "trait State {\n    fn next(self: Box<Self>, e: Event) -> Box<dyn State>;\n}\nif let Some(s) = self.state.take() {\n    self.state = Some(s.next(e));\n}",
+    "explain": "Each state is a type; transitions consume the old state. Option::take moves out of a &mut field.",
+    "embedded": "For firmware, an enum + match is often better: no heap, exhaustive checking."
+  },
+  {
+    "title": "Fat pointer layout",
+    "code": "size_of::<&dyn Sensor>() == 2 * size_of::<usize>()\n// (data ptr, vtable ptr)",
+    "explain": "The vtable holds size, align, drop and one function pointer per method; one table per concrete type.",
+    "embedded": "8 bytes on the 32-bit ESP32-C3. Vtables live in flash."
+  }
+]

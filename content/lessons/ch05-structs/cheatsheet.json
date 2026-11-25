@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Define & instantiate",
+    "code": "struct DcMotor { r_ohm: f32, l_h: f32, kt: f32 }\n\nlet mut m = DcMotor { r_ohm: 2.0, l_h: 0.001, kt: 0.01 };\nm.r_ohm = 2.4;   // whole binding must be mut",
+    "explain": "Every field must be given. Fields are read and written with dot syntax. Mutability is per binding, not per field.",
+    "embedded": "Group a device's parameters (gains, calibration, limits) into one struct and pass &Config around."
+  },
+  {
+    "title": "Field init shorthand & update syntax",
+    "code": "fn new(r_ohm: f32, kt: f32) -> DcMotor {\n    DcMotor { r_ohm, kt, l_h: 0.001 }\n}\nlet loaded = DcMotor { kt: 0.02, ..m };   // ..base comes last",
+    "explain": "Shorthand when a variable has the field's name. `..base` fills the remaining fields: Copy fields are copied, others are moved.",
+    "embedded": "Board variants: `Config { baud: 921_600, ..Config::DEFAULT }`."
+  },
+  {
+    "title": "Tuple structs / newtypes",
+    "code": "#[derive(Debug, Clone, Copy, PartialEq)]\nstruct Volts(f32);\nstruct Amps(f32);\n\nfn stall(v: Volts, r: f32) -> Amps { Amps(v.0 / r) }",
+    "explain": "Same inner type, different types: mixing them is a compile error. Access the field with .0. Zero runtime cost.",
+    "embedded": "Units and time: fugit / embassy_time durations, Hertz, register addresses."
+  },
+  {
+    "title": "Unit structs",
+    "code": "struct Gpio8;\nassert_eq!(std::mem::size_of::<Gpio8>(), 0);",
+    "explain": "No fields, zero bytes. Useful as a marker type or ownership token.",
+    "embedded": "HALs hand out pins and peripherals as zero-size tokens: owning the value proves exclusive access."
+  },
+  {
+    "title": "#[derive(Debug)] and printing",
+    "code": "#[derive(Debug)]\nstruct Reading { t: u32, rpm: f32 }\n\nprintln!(\"{r:?}\");   // Reading { t: 5, rpm: 1200.0 }\nprintln!(\"{r:#?}\");  // pretty, multi-line\ndbg!(&r);            // file:line + value to stderr",
+    "explain": "Debug must be derived (all field types must implement it). Display {} is always written by hand.",
+    "embedded": "On a microcontroller: #[derive(defmt::Format)] and defmt::info!(\"{}\", r)."
+  },
+  {
+    "title": "Memory layout",
+    "code": "struct P  { a: u8, b: u32, c: u8 }   // size 8 (reordered)\n#[repr(C)]\nstruct PC { a: u8, b: u32, c: u8 }   // size 12 (C order + padding)",
+    "explain": "Default repr(Rust) may reorder fields to cut padding. #[repr(C)] guarantees declaration order and C alignment.",
+    "embedded": "Use #[repr(C)] for register blocks, DMA descriptors, binary packet headers and FFI."
+  }
+]

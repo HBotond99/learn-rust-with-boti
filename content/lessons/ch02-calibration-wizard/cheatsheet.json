@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Read one line",
+    "code": "use std::io;\nlet mut line = String::new();\nio::stdin().read_line(&mut line).expect(\"stdin\");",
+    "explain": "read_line APPENDS the text, including the trailing \\n. It returns io::Result, so handle or expect it.",
+    "embedded": "On the ESP32-C3 the console is a serial port (USB-Serial-JTAG or UART0). With bare-metal esp-hal you collect bytes until '\\n' yourself."
+  },
+  {
+    "title": "trim + parse",
+    "code": "let v: f32 = line.trim().parse().unwrap();\nlet r = \"42\".parse::<u16>();   // turbofish",
+    "explain": "trim() strips whitespace and \\r\\n and returns a &str view. parse() returns a Result; the target type comes from an annotation or ::<T>.",
+    "embedded": "Serial terminals send \\r\\n or just \\r. Always trim."
+  },
+  {
+    "title": "match on Result",
+    "code": "let v: f32 = match line.trim().parse() {\n    Ok(v) if v.is_finite() => v,\n    _ => { println!(\"invalid\"); continue; }\n};",
+    "explain": "Ok(v) unpacks the value; _ catches Err and the rejected Ok. A match guard (if …) adds a condition. \"nan\" and \"inf\" parse successfully!",
+    "embedded": "Never let a bad parse become a silent 0, like atoi() does in C."
+  },
+  {
+    "title": "Ordering",
+    "code": "use std::cmp::Ordering;\nmatch a.cmp(&b) {\n    Ordering::Less => {}\n    Ordering::Equal => {}\n    Ordering::Greater => {}\n}",
+    "explain": "Integers have cmp(). Floats only have partial_cmp() -> Option<Ordering>, because NaN can't be ordered.",
+    "embedded": "For measurements, compare against a tolerance band, not with ==."
+  },
+  {
+    "title": "loop until valid",
+    "code": "loop {\n    let line = read();\n    if line.trim() == \"q\" { break; }\n    let Ok(v) = line.trim().parse::<f32>() else { continue; };\n    if ok(v) { break; }\n}",
+    "explain": "continue jumps to the next iteration, break leaves the loop. let-else (chapter 6) is a compact form of the match.",
+    "embedded": ""
+  },
+  {
+    "title": "Separate I/O from logic",
+    "code": "pub fn run_wizard(lines: &[&str], target: f32, tol: f32)\n    -> Result<usize, &'static str>",
+    "explain": "Pure functions over text are testable on the PC with scripted input.",
+    "embedded": "The same logic core runs on the device; only the line reader (stdin vs UART) changes."
+  }
+]

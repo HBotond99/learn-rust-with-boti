@@ -1,0 +1,26 @@
+[
+  {
+    "title": "Immutable binding",
+    "code": "let gain = 4;\n// gain = 5;  // error[E0384]",
+    "explain": "Variables are immutable by default. Reading `let` tells you the value never changes.",
+    "embedded": "Calibration and configuration values can't be accidentally overwritten."
+  },
+  {
+    "title": "Mutable binding",
+    "code": "let mut count = 0;\ncount += 1;",
+    "explain": "Opt in to mutation with `mut`. The compiler warns if it is never needed.",
+    "embedded": "Use for counters, accumulators and controller state."
+  },
+  {
+    "title": "Constants",
+    "code": "const TIMER_FREQ_HZ: u32 = 16_000_000;\nconst TICKS_PER_MS: u32 = TIMER_FREQ_HZ / 1_000;",
+    "explain": "Type required, UPPER_SNAKE_CASE, evaluated at compile time; can be derived from other constants.",
+    "embedded": "Inlined into flash, uses no RAM. Change the clock in one place."
+  },
+  {
+    "title": "Shadowing",
+    "code": "let t = raw;\nlet t = t - OFFSET;\nlet t = t / 100;\nlet n: u32 = n_str.parse().unwrap(); // may change type",
+    "explain": "`let` with an existing name creates a new variable that hides the old one, and may change the type.",
+    "embedded": "Clean conversion pipelines: raw → corrected → physical unit, every stage immutable."
+  }
+]

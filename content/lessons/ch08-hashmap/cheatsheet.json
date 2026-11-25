@@ -1,0 +1,32 @@
+[
+  {
+    "title": "HashMap basics",
+    "code": "use std::collections::HashMap;\nlet mut m: HashMap<String, u32> = HashMap::new();\nm.insert(\"lead off\".into(), 1);   // Option<old value>\nm.get(\"lead off\");                 // Option<&u32>\nm.remove(\"lead off\"); m.contains_key(\"x\");",
+    "explain": "Key → value lookup. Keys need Eq + Hash (not f32). insert moves the key and value in.",
+    "embedded": "no_std: heapless::FnvIndexMap<K, V, N> has a fixed capacity."
+  },
+  {
+    "title": "Entry API: counting",
+    "code": "*hist.entry(p).or_insert(0) += 1;\nhist.entry(k).or_default();\nhist.entry(k).and_modify(|c| *c += 1).or_insert(1);",
+    "explain": "Get-or-create in one lookup; or_insert returns &mut V.",
+    "embedded": ""
+  },
+  {
+    "title": "Iteration order",
+    "code": "for (k, v) in &m { }            // unspecified order!\nlet mut v: Vec<_> = m.iter().collect();\nv.sort();\nuse std::collections::BTreeMap; // sorted by key",
+    "explain": "HashMap order is random-seeded and can change between runs. Break ties explicitly, sort, or use BTreeMap.",
+    "embedded": "Order-dependent logic = non-reproducible bugs."
+  },
+  {
+    "title": "Dense keys: use an array",
+    "code": "let mut hist = [0u32; 256];\nfor &p in pixels { hist[p as usize] += 1; }",
+    "explain": "For small dense integer keys, an array is faster, ordered and needs no heap.",
+    "embedded": "1 KB fixed, one load per pixel: the MCU way to histogram."
+  },
+  {
+    "title": "Histogram equalization",
+    "code": "// cdf(v) = pixels with intensity <= v\n// lut[v] = (cdf(v) - cdf_min) * 255 / (total - cdf_min)\nlet out: Vec<u8> = img.iter().map(|&p| lut[p as usize]).collect();",
+    "explain": "The CDF used as a transfer function spreads intensities uniformly. Compute a [u8; 256] lookup table once, then map each pixel.",
+    "embedded": "Lookup tables replace per-pixel math: ideal on an MCU without an FPU."
+  }
+]

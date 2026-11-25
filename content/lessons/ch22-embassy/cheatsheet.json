@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Embassy main on the C3 (esp-hal 1.0 + esp-rtos)",
+    "code": "#[esp_rtos::main]\nasync fn main(spawner: Spawner) -> ! {\n    let p = esp_hal::init(esp_hal::Config::default());\n    let timg0 = TimerGroup::new(p.TIMG0);\n    let sw = SoftwareInterruptControl::new(p.SW_INTERRUPT);\n    esp_rtos::start(timg0.timer0, sw.software_interrupt0);\n    spawner.spawn(blink(led)).unwrap();\n    loop { Timer::after_secs(1).await; }\n}",
+    "explain": "Give Embassy a hardware timer, then spawn tasks. Older versions: #[esp_hal_embassy::main] + esp_hal_embassy::init(timer).",
+    "embedded": "Copy the init lines from esp-generate's template: they change most between versions."
+  },
+  {
+    "title": "A task",
+    "code": "#[embassy_executor::task(pool_size = 2)]\nasync fn blink(mut led: Output<'static>) {\n    loop {\n        led.toggle();\n        Timer::after_millis(500).await;\n    }\n}",
+    "explain": "Statically allocated state machine: arguments must be 'static, no generics. .await is the only yield point.",
+    "embedded": "No heap, no per-task stack: tasks cost only their state size."
+  },
+  {
+    "title": "Fixed-rate loop with Ticker",
+    "code": "let mut ticker = Ticker::every(Duration::from_millis(10));\nloop {\n    ticker.next().await;   // deadline += period\n    control_step();\n}",
+    "explain": "Timer::after in a loop drifts by the work time; Ticker schedules from the previous deadline.",
+    "embedded": "Constant Ts is what your PID gains and filter coefficients assume."
+  },
+  {
+    "title": "Async button with debounce",
+    "code": "let mut b = Input::new(p.GPIO9, InputConfig::default().with_pull(Pull::Up));\nloop {\n    b.wait_for_falling_edge().await;\n    Timer::after_millis(20).await;\n    if b.is_low() { /* press */ b.wait_for_rising_edge().await; }\n}",
+    "explain": "Edge interrupt + re-check after the bounce time; zero CPU while waiting.",
+    "embedded": "GPIO9 = BOOT button on the SuperMini."
+  },
+  {
+    "title": "Channel and Signal between tasks",
+    "code": "static Q: Channel<CriticalSectionRawMutex, Sample, 8> = Channel::new();\nstatic SP: Signal<CriticalSectionRawMutex, f32> = Signal::new();\nQ.send(s).await;  let s = Q.receive().await;\nSP.signal(x);     let x = SP.wait().await;",
+    "explain": "Channel = bounded FIFO with back-pressure. Signal = latest value only (overwrites).",
+    "embedded": "Safe from interrupts too, thanks to the critical-section mutex."
+  },
+  {
+    "title": "A future by hand",
+    "code": "impl Future for Timer {\n    type Output = ();\n    fn poll(self: Pin<&mut Self>, cx: &mut Context) -> Poll<()> {\n        if now() >= self.deadline { Poll::Ready(()) }\n        else { /* arm alarm, store cx.waker() */ Poll::Pending }\n    }\n}",
+    "explain": "async fn compiles to a state machine of such polls; the executor re-polls when a waker fires.",
+    "embedded": "When no task is ready, the executor executes wfi and sleeps until an interrupt."
+  }
+]

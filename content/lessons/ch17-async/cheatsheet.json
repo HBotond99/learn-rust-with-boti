@@ -1,0 +1,38 @@
+[
+  {
+    "title": "async fn / .await",
+    "code": "async fn read_avg(s: &Sensor, n: u32) -> f32 {\n    let mut sum = 0.0;\n    for _ in 0..n {\n        sum += s.read();\n        Timer::after_millis(10).await;\n    }\n    sum / n as f32\n}",
+    "explain": "Calling an async fn returns a lazy future. .await runs it and may pause the current task.",
+    "embedded": "Embassy: Timer::after_millis(ms).await sleeps the core until the next timer or interrupt."
+  },
+  {
+    "title": "The Future trait",
+    "code": "trait Future {\n    type Output;\n    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>)\n        -> Poll<Self::Output>;   // Ready(v) | Pending\n}",
+    "explain": "Pending must be paired with a wake-up via cx.waker(), or the executor never polls again.",
+    "embedded": "The waker is usually triggered from an interrupt handler (GPIO edge, DMA done, timer)."
+  },
+  {
+    "title": "join: concurrent on one thread",
+    "code": "let (a, b) = join(task_a(), task_b()).await;\n// embassy_futures::join::join, futures::join!",
+    "explain": "Both futures progress, interleaved at each .await. Total time = the longer one, not the sum.",
+    "embedded": "Many concurrent jobs on the single-core C3 without threads or locks."
+  },
+  {
+    "title": "Timeout = race against a timer",
+    "code": "match select(rx.receive(), Timer::after_millis(500)).await {\n    Either::First(msg) => handle(msg),\n    Either::Second(()) => fault(\"timeout\"),\n}",
+    "explain": "select returns whichever future finishes first and drops the other.",
+    "embedded": "embassy_futures::select. Use it for watchdog-style deadlines on sensors and buses."
+  },
+  {
+    "title": "Pin",
+    "code": "let fut = std::pin::pin!(my_future);   // stack\nlet fut = Box::pin(my_future);         // heap\nfut.as_mut().poll(&mut cx);",
+    "explain": "Pin = 'this value won't move again'. Async state machines may hold references into themselves.",
+    "embedded": "Embassy tasks live in statics, so they are pinned for free."
+  },
+  {
+    "title": "Embassy task",
+    "code": "#[embassy_executor::task]\nasync fn blink(mut led: Output<'static>) {\n    loop { led.toggle(); Timer::after_millis(500).await; }\n}\n// in main: spawner.spawn(blink(led)).unwrap();",
+    "explain": "A task is a top-level future scheduled by the executor. Arguments must be 'static.",
+    "embedded": "No RTOS, one stack; each task's state is a static whose size is known at compile time."
+  }
+]

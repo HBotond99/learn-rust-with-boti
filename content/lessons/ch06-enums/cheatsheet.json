@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Enum with data",
+    "code": "enum PumpState {\n    Idle,\n    Priming { remaining_ml: f32 },\n    Infusing { rate_ml_h: f32 },\n    Alarm(AlarmKind),\n}\nlet s = PumpState::Infusing { rate_ml_h: 125.0 };",
+    "explain": "A value is exactly one variant. Variants can be unit, tuple-like or struct-like, and carry only the data that state needs.",
+    "embedded": "State machines, protocol messages, error codes: invalid combinations can't be represented."
+  },
+  {
+    "title": "Methods on enums",
+    "code": "impl PumpState {\n    fn alarm(&self) -> Option<AlarmKind> {\n        match self {\n            PumpState::Alarm(k) => Some(*k),\n            _ => None,\n        }\n    }\n}",
+    "explain": "impl blocks work like on structs. match looks inside a variant and must cover all of them.",
+    "embedded": ""
+  },
+  {
+    "title": "Option<T> instead of null",
+    "code": "let last: Option<f32> = None;\nlet last = Some(42.5);\n// last + 1.0  -> error: Option<f32> is not f32",
+    "explain": "Some(value) or None. You must handle None before you can use the value.",
+    "embedded": "Last valid sensor reading, 'maybe a peripheral', checked arithmetic results."
+  },
+  {
+    "title": "Getting values out",
+    "code": "match last { Some(p) => p, None => 0.0 }\nlast.unwrap_or(0.0)\nlast.is_some() / last.is_none()\nlast.unwrap()   // panics on None",
+    "explain": "match or the helper methods. unwrap() is for tests and prototypes.",
+    "embedded": "On a device, a panic means a reset: handle None deliberately."
+  },
+  {
+    "title": "Layout & wire codes",
+    "code": "size_of::<Option<&u8>>() == size_of::<&u8>()   // niche: None = null\n#[repr(u8)]\nenum AlarmCode { Occlusion = 1, AirInLine = 2 }\nlet b = AlarmCode::AirInLine as u8;   // 2",
+    "explain": "Enums are tagged unions (tag + largest variant). Explicit discriminants with #[repr(u8)]; enum → int with `as`, int → enum returns Option.",
+    "embedded": "Register field values and protocol opcodes."
+  }
+]

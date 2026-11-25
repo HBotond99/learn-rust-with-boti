@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Mutex<T>",
+    "code": "let m = Mutex::new(Stats::new());\n{\n    let mut s = m.lock().unwrap(); // MutexGuard\n    s.add(x);\n}                                  // unlocked on drop",
+    "explain": "The data lives inside the mutex; lock() returns a guard that unlocks when dropped. Err = poisoned (a holder panicked).",
+    "embedded": "Bare metal: critical_section::Mutex<RefCell<T>> + critical_section::with(|cs| …)."
+  },
+  {
+    "title": "Arc<Mutex<T>> across threads",
+    "code": "let shared = Arc::new(Mutex::new(Stats::new()));\nlet s = Arc::clone(&shared);\nthread::spawn(move || s.lock().unwrap().add(1));",
+    "explain": "Arc = atomically refcounted shared ownership. Clone one per thread. Thread-safe twin of Rc<RefCell<T>>.",
+    "embedded": "Usually a `static` instead of Arc on an MCU: no heap, lives forever."
+  },
+  {
+    "title": "Atomics",
+    "code": "static EVENTS: AtomicU32 = AtomicU32::new(0);\nlet old = EVENTS.fetch_add(1, Ordering::Relaxed);\nlet now = EVENTS.load(Ordering::Relaxed);\nlet was = EVENTS.swap(0, Ordering::Relaxed);",
+    "explain": "One indivisible read-modify-write. Relaxed for plain counters; Release/Acquire to publish other data; SeqCst when unsure.",
+    "embedded": "ESP32-C3 (RV32IMC) has atomic load/store only; fetch_add via the portable-atomic crate."
+  },
+  {
+    "title": "Deadlock rules",
+    "code": "// always the same order:\nlet p = pump.lock().unwrap();\nlet a = alarm.lock().unwrap();\n// never wait while holding a guard:\ndrop(p); rx.recv();",
+    "explain": "Rust prevents data races, not deadlocks. Fixed lock order, short critical sections, no waiting under a lock.",
+    "embedded": "RTIC computes lock priorities at compile time so deadlock can't happen."
+  },
+  {
+    "title": "Send & Sync",
+    "code": "// Send: may move to another thread\n// Sync: &T may be shared (T: Sync ⇔ &T: Send)\nRc<T>       // !Send, !Sync\nRefCell<T>  // Send, !Sync\nArc<Mutex<T>> // Send + Sync",
+    "explain": "Auto-implemented marker traits: a type is Send/Sync when all its fields are. Rc isn't Send because its refcount is not atomic.",
+    "embedded": "A `static` must be Sync, which is why static RefCell is rejected."
+  },
+  {
+    "title": "Spawn-style bounds",
+    "code": "fn spawn_worker<T, R, F>(x: T, f: F) -> JoinHandle<R>\nwhere T: Send + 'static, R: Send + 'static,\n      F: FnOnce(T) -> R + Send + 'static,\n{ thread::spawn(move || f(x)) }",
+    "explain": "'static = owns its data (no borrowed refs). Send = allowed to cross to the new thread.",
+    "embedded": "Embassy's spawner has the same idea: task arguments must be 'static."
+  }
+]

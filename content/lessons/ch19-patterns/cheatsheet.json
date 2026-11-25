@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Where patterns go",
+    "code": "let (a, b) = pair;\nfn f(&(x, y): &(i16, i16)) {}\nif let Some(v) = opt {}\nlet Some(v) = opt else { return };\nwhile let Some(b) = fifo.pop() {}\nfor (i, x) in v.iter().enumerate() {}",
+    "explain": "let / params / for need irrefutable patterns; if let, while let, let-else take refutable ones; match must be exhaustive.",
+    "embedded": ""
+  },
+  {
+    "title": "Slice patterns",
+    "code": "match frame {\n    [] => …,\n    [first, .., last] => …,\n    [0xAA, len, kind, payload @ .., sum] => …,\n    _ => …,\n}",
+    "explain": "Match length and contents at once. `name @ ..` binds the middle as a sub-slice.",
+    "embedded": "Protocol framing (UART, SPI, Modbus, NMEA) without manual index arithmetic."
+  },
+  {
+    "title": "Destructuring",
+    "code": "let Accel { x, y: tilt, .. } = s;\nmatch (kind, payload) {\n    (0x01, &[id, hi, lo]) => …,\n    _ => …,\n}",
+    "explain": "Struct, enum, tuple and nested patterns. `_` ignores one value, `..` the rest. Rename with `field: name`.",
+    "embedded": ""
+  },
+  {
+    "title": "Ranges, guards, @",
+    "code": "match bpm {\n    b @ ..60 => slow(b),\n    60..=100 => normal(),\n    b if b > 200 => alarm(b),\n    b => fast(b),\n}",
+    "explain": "a..b exclusive, a..=b inclusive, a.. open. Guards add any condition. @ binds a value that matched a sub-pattern.",
+    "embedded": "Range patterns are ideal for ADC thresholds and alarm bands."
+  },
+  {
+    "title": "Resync a byte stream",
+    "code": "while let [first, tail @ ..] = rest {\n    if *first != 0xAA { rest = tail; continue; }\n    /* … decode, then */ rest = &rest[n..];\n}",
+    "explain": "while let runs until the pattern stops matching: here, until the slice is empty.",
+    "embedded": "Same loop works on a heapless ring buffer drained from a UART ISR."
+  },
+  {
+    "title": "Big-endian fields",
+    "code": "let t = i16::from_be_bytes([hi, lo]);\nlet raw = u16::from_le_bytes([b0, b1]);",
+    "explain": "Build multi-byte integers from bytes with explicit endianness; no pointer casts.",
+    "embedded": "Most sensor ICs (I²C/SPI) send big-endian registers; RISC-V and ARM MCUs are little-endian."
+  }
+]

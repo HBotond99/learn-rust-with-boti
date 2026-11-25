@@ -1,0 +1,38 @@
+[
+  {
+    "title": "String vs &str",
+    "code": "let lit: &str = \"TEMP\";\nlet mut s = String::from(\"$\");\ns.push_str(lit); s.push(',');\nlet view: &str = &s;\nlet owned = lit.to_string();",
+    "explain": "String owns growable UTF-8 bytes; &str borrows a view. Take &str as a parameter so both can be passed.",
+    "embedded": "heapless::String<N> is the fixed-capacity version for no-heap firmware."
+  },
+  {
+    "title": "Bytes vs chars",
+    "code": "\"°C\".len()              // 3 bytes\n\"°C\".chars().count()    // 2 chars\n\"°C\".as_bytes()         // [0xC2, 0xB0, 0x43]",
+    "explain": "len() counts bytes. Non-ASCII chars take 2-4 bytes.",
+    "embedded": "Buffer sizes, frame lengths and checksums are about bytes."
+  },
+  {
+    "title": "No s[i]: say what you mean",
+    "code": "s.as_bytes()[0]          // a byte\ns.chars().next()         // Option<char>\n&s[0..2]                 // byte range, panics off a boundary\ns.is_char_boundary(1)",
+    "explain": "Indexing by integer doesn't compile (E0277), because a byte isn't a character.",
+    "embedded": ""
+  },
+  {
+    "title": "format!",
+    "code": "format!(\"{name},{t:.1},{unit}\")\nformat!(\"*{:02X}\", cs)    // \"*2A\"\nformat!(\"{:>6}\", \"HR\")    // \"    HR\"",
+    "explain": "Like println! but returns a String. .1 = decimals, 02X = zero-padded uppercase hex, >6 = right-align.",
+    "embedded": "no_std: use core::fmt::Write; write!(buf, \"{t:.1}\") into a heapless::String."
+  },
+  {
+    "title": "Parsing a line",
+    "code": "let rest = line.trim_end().strip_prefix('$')?;\nlet (body, hex) = rest.split_once('*')?;\nlet f: Vec<&str> = body.split(',').collect();\nlet v: f32 = f[1].parse().ok()?;\nlet cs = u8::from_str_radix(hex, 16).ok()?;",
+    "explain": "trim, strip_prefix, split_once and split return &str views: no copying. ? on Option returns None early.",
+    "embedded": "Zero-copy parsing of UART/AT-command lines."
+  },
+  {
+    "title": "XOR checksum",
+    "code": "let mut cs = 0u8;\nfor b in body.bytes() { cs ^= b; }",
+    "explain": "XOR of every byte between '$' and '*' (NMEA 0183 style).",
+    "embedded": "Catches single-bit errors on a serial line for one instruction per byte."
+  }
+]

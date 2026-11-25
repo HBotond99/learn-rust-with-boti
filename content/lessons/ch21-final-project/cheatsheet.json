@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Weighted centroid",
+    "code": "for (i, &p) in frame.pixels.iter().enumerate() {\n    if p > t {\n        let w = (p - t) as f32;\n        sw += w; sx += w * (i % width) as f32; sy += w * (i / width) as f32;\n    }\n}\nif sw == 0.0 { None } else { Some((sx / sw, sy / sw)) }",
+    "explain": "Threshold removes background; weighting by brightness gives sub-pixel accuracy. None when nothing is bright.",
+    "embedded": "No FPU on the C3: accumulate in u32 and divide once at the end."
+  },
+  {
+    "title": "PID with anti-windup",
+    "code": "self.integral = (self.integral + e * dt).clamp(-lim / ki, lim / ki);\nlet d = self.prev.map_or(0.0, |p| (e - p) / dt);\nself.prev = Some(e);\n(kp * e + ki * self.integral + kd * d).clamp(-lim, lim)",
+    "explain": "Clamp the integral so a saturated actuator can't wind it up; no derivative on the first sample.",
+    "embedded": "Run it at a fixed rate (embassy Ticker) so dt is constant."
+  },
+  {
+    "title": "Actuator limits",
+    "code": "let target = target.clamp(min, max);\nlet step = max_rate * dt;\nangle += (target - angle).clamp(-step, step);",
+    "explain": "Saturation (end stops) and slew rate (max speed). Model them, or the controller fails on hardware.",
+    "embedded": "Hobby servo: 50 Hz PWM, 1–2 ms pulse, via an LEDC channel on the ESP32-C3."
+  },
+  {
+    "title": "Option + ? in a control step",
+    "code": "pub fn step(&mut self, f: &Frame, dt: f32) -> Option<(f32, f32)> {\n    let (cx, cy) = centroid(f, self.threshold)?; // lost → None, hold\n    /* PID + servos */\n    Some((ex, ey))\n}",
+    "explain": "? returns None early. The caller decides what 'target lost' means (hold, search, alarm).",
+    "embedded": ""
+  },
+  {
+    "title": "Worker pool (book ch21)",
+    "code": "let rx = Arc::new(Mutex::new(job_rx));\nfor _ in 0..n {\n    let rx = Arc::clone(&rx);\n    handles.push(thread::spawn(move || loop {\n        let job = rx.lock().unwrap().recv(); // lock released here\n        match job { Ok(j) => run(j), Err(_) => break }\n    }));\n}\ndrop(job_tx);                // graceful shutdown\nfor h in handles { h.join().unwrap(); }",
+    "explain": "Shared job queue, fixed workers, shutdown by dropping the sender and joining. Tag jobs with an index to restore order.",
+    "embedded": "On a single-core MCU: Embassy tasks + embassy_sync Channel instead of threads."
+  }
+]

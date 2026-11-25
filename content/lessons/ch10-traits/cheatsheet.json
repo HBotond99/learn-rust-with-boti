@@ -1,0 +1,44 @@
+[
+  {
+    "title": "Define & implement a trait",
+    "code": "pub trait OutputPin {\n    fn set_high(&mut self);\n    fn set_low(&mut self);\n}\n\nimpl OutputPin for Gpio8 {\n    fn set_high(&mut self) { /* … */ }\n    fn set_low(&mut self)  { /* … */ }\n}",
+    "explain": "A trait lists method signatures; `impl Trait for Type` provides them. The compiler checks all are present.",
+    "embedded": "embedded-hal is exactly this: traits for GPIO, I²C, SPI, delays. HALs implement them."
+  },
+  {
+    "title": "Default methods",
+    "code": "trait OutputPin {\n    fn set_high(&mut self);\n    fn set_low(&mut self);\n    fn set_state(&mut self, high: bool) {\n        if high { self.set_high() } else { self.set_low() }\n    }\n}",
+    "explain": "Provided methods may call the required ones. Implementers can override them.",
+    "embedded": ""
+  },
+  {
+    "title": "Trait bounds & where",
+    "code": "struct Blinker<P: OutputPin, D: DelayMs> { pin: P, delay: D }\n\nimpl<S, R, D> Stepper<S, R, D>\nwhere S: OutputPin, R: OutputPin, D: DelayMs\n{ /* … */ }",
+    "explain": "Generic code written against a contract. `where` keeps long bound lists readable.",
+    "embedded": "One driver crate for every MCU: Bme280<I2C: I2c>."
+  },
+  {
+    "title": "impl Trait",
+    "code": "fn pulse(pin: &mut impl OutputPin, ms: u32) { /* … */ }\n\nfn active_low<P: OutputPin>(p: P) -> impl OutputPin {\n    ActiveLow { inner: p }\n}",
+    "explain": "Argument: shorthand for a generic. Return: one hidden concrete type, no heap, no vtable.",
+    "embedded": "Adapters (active-low, open-drain, inverted logic) without runtime cost."
+  },
+  {
+    "title": "Generic (blanket) impl",
+    "code": "impl<P: OutputPin> OutputPin for ActiveLow<P> {\n    fn set_high(&mut self) { self.inner.set_low(); }\n    fn set_low(&mut self)  { self.inner.set_high(); }\n}",
+    "explain": "Implements the trait for a whole family of types at once.",
+    "embedded": ""
+  },
+  {
+    "title": "Mock for host tests",
+    "code": "struct MockPin { log: Vec<bool> }\nimpl OutputPin for MockPin {\n    fn set_high(&mut self) { self.log.push(true); }\n    fn set_low(&mut self)  { self.log.push(false); }\n}",
+    "explain": "A recording implementation turns hardware behaviour into data you can assert on.",
+    "embedded": "Test drivers on the PC, flash only code that already passed. Crate: embedded-hal-mock."
+  },
+  {
+    "title": "Orphan rule",
+    "code": "// ❌ impl Display for Vec<u8>   (neither is yours)\nstruct Packet(Vec<u8>);          // newtype\nimpl std::fmt::Display for Packet { /* … */ }",
+    "explain": "You can implement a trait for a type only if the trait or the type is local to your crate.",
+    "embedded": ""
+  }
+]

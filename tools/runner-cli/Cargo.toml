@@ -1,0 +1,11 @@
+# Stand-alone wrapper around src-tauri/src/runner.rs so the Vite dev server
+# (browser preview, e.g. inside the Claude window) can compile + test tasks too.
+[package]
+name = "boti-runner"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

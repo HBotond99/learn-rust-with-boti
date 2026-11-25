@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Cell vs RefCell",
+    "code": "let n = Cell::new(0u32);\nn.set(n.get() + 1);              // Copy values, no references\n\nlet log = RefCell::new(Vec::new());\nlog.borrow_mut().push(\"lead off\"); // RefMut until end of statement\nlet len = log.borrow().len();",
+    "explain": "Mutation through &self. Cell copies values in/out; RefCell counts borrows at run time.",
+    "embedded": "critical_section::Mutex<Cell<T>> for counters, Mutex<RefCell<T>> for structs."
+  },
+  {
+    "title": "Runtime borrow check",
+    "code": "let r = cell.borrow();\ncell.borrow_mut();               // panic: BorrowMutError\nif let Ok(mut w) = cell.try_borrow_mut() { /* ... */ }",
+    "explain": "Same rules as the compiler (many readers XOR one writer), enforced while running. try_* returns Err instead of panicking.",
+    "embedded": "An ISR must never panic: try, and count the miss."
+  },
+  {
+    "title": "Rc<RefCell<T>>",
+    "code": "let s = Rc::new(RefCell::new(AdcState::default()));\nlet isr_s = Rc::clone(&s);\nlet mut isr = move |raw| isr_s.borrow_mut().pending = Some(raw);\nlet sample = s.borrow_mut().pending.take();",
+    "explain": "Several owners that can all mutate. Single-threaded (Arc<Mutex<T>> across threads).",
+    "embedded": ""
+  },
+  {
+    "title": "Weak to break cycles",
+    "code": "*child.parent.borrow_mut() = Rc::downgrade(&parent);\nparent.children.borrow_mut().push(Rc::clone(&child));\nchild.parent.borrow().upgrade()  // Option<Rc<Node>>",
+    "explain": "Owning links point down (Rc), back-links point up (Weak). upgrade() gives None once the target is gone.",
+    "embedded": "Device trees, bus/sensor hierarchies, observer lists in host tools."
+  },
+  {
+    "title": "Sharing a peripheral with an ISR",
+    "code": "static DEV: Mutex<RefCell<Option<Input<'static>>>> =\n    Mutex::new(RefCell::new(None));\n// main:\ncritical_section::with(|cs| DEV.borrow_ref_mut(cs).replace(btn));\n// ISR:\ncritical_section::with(|cs| {\n    if let Some(b) = DEV.borrow_ref_mut(cs).as_mut() { b.clear_interrupt(); }\n});",
+    "explain": "Option: filled in main after init. Mutex: access only with a CriticalSection token. RefCell: mutable access.",
+    "embedded": "Single-core ESP32-C3: a critical section masks interrupts. Keep it short. Simple flags: portable-atomic."
+  }
+]

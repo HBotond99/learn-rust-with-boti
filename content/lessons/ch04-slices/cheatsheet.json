@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Slicing",
+    "code": "let beat: &[i16] = &ecg[250..500];\n&buf[2..]  &buf[..2]  &buf[..]  &buf[2..=6]\nbuf.get(6..12)   // Option, no panic",
+    "explain": "A slice is (pointer, length) into existing data. Out-of-range slicing panics; get() returns None instead.",
+    "embedded": "Bounds-checked windows into DMA buffers: no silent over-reads."
+  },
+  {
+    "title": "Take &[T], not &Vec<T>",
+    "code": "fn rms(s: &[f32]) -> f32 { .. }\nrms(&array); rms(&vec); rms(&vec[900..]);",
+    "explain": "&Vec<T> and &[T; N] coerce to &[T], so one function handles arrays, Vecs and sub-slices.",
+    "embedded": "The same DSP code runs on PC Vecs and on static [f32; N] buffers without a heap."
+  },
+  {
+    "title": "&str",
+    "code": "let lit: &str = \"STOP\";\nlet cmd = &line[0..3];\nline.trim_start().split_whitespace().next()",
+    "explain": "String slices; literals are &str. Indices are byte offsets: slicing inside a UTF-8 character panics.",
+    "embedded": "Parse ASCII serial commands without allocating."
+  },
+  {
+    "title": "&mut [T] and split_at_mut",
+    "code": "fn remove_dc(b: &mut [f32]) { .. }\nremove_dc(&mut buf[256..]);\nlet (a, b) = buf.split_at_mut(256);",
+    "explain": "A mutable slice can change elements, not the length. split_at_mut gives two disjoint &mut halves.",
+    "embedded": "Half-transfer DMA: process one half while the DMA fills the other."
+  },
+  {
+    "title": "windows / chunks",
+    "code": "for w in s.windows(5) { w.iter().sum::<f32>() / 5.0; }\nfor c in s.chunks(64) { .. }",
+    "explain": "windows(n): sliding, step 1, len − n + 1 items (n = 0 panics). chunks(n): blocks, the last may be shorter.",
+    "embedded": "Moving-average FIR filters, block processing, framing."
+  },
+  {
+    "title": "Returning a slice",
+    "code": "fn beat_window(ecg: &[i16], ..) -> &[i16] {\n    &ecg[start..end]\n}",
+    "explain": "With one reference input, the returned slice borrows from it (lifetime elision, chapter 10). The caller's buffer stays borrowed while the result is used.",
+    "embedded": ""
+  }
+]

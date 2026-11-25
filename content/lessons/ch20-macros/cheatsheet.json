@@ -1,0 +1,38 @@
+[
+  {
+    "title": "macro_rules! basics",
+    "code": "#[macro_export]\nmacro_rules! bits {\n    ($lo:literal ..= $hi:literal) => { $crate::Field { lo: $lo, hi: $hi }.mask() };\n    ($bit:literal) => { 1u32 << $bit };\n}",
+    "explain": "Arms are tried top to bottom. #[macro_export] puts the macro at the crate root; $crate:: makes paths work from other crates.",
+    "embedded": ""
+  },
+  {
+    "title": "Fragment specifiers",
+    "code": "$e:expr   $i:ident   $l:literal\n$t:ty     $p:pat     $b:block\n$m:meta   $tt:tt     $v:vis",
+    "explain": "Each captures one kind of syntax. expr is parsed as a whole expression, so no C-style precedence bugs.",
+    "embedded": ""
+  },
+  {
+    "title": "Repetitions",
+    "code": "macro_rules! pins {\n    ($($pin:expr),* $(,)?) => { 0u32 $(| (1u32 << $pin))* };\n}\npins!(2, 3, 8);   // 0x10C",
+    "explain": "$( ... ) sep * / + / ? in the matcher; repeat the same variables in the transcriber. $(,)? allows a trailing comma.",
+    "embedded": "Pin masks, register field tables, interrupt handler lists."
+  },
+  {
+    "title": "Generating items",
+    "code": "macro_rules! register {\n    ($name:ident @ $off:literal { $($f:ident : $lo:literal ..= $hi:literal),* }) => {\n        pub mod $name {\n            pub const OFFSET: usize = $off;\n            $( pub const $f: $crate::Field = $crate::Field { lo: $lo, hi: $hi }; )*\n        }\n    };\n}",
+    "explain": "Macros can produce modules, consts, structs and impls, which functions cannot. stringify!($name) turns tokens into a &str.",
+    "embedded": "Like tock-registers' register_bitfields! or svd2rust-generated PACs."
+  },
+  {
+    "title": "Hygiene",
+    "code": "macro_rules! with_gain { ($x:expr) => {{ let gain = 2; $x * gain }}; }\nlet gain = 10;\nwith_gain!(gain)   // 20, not 4: no clash",
+    "explain": "Variables created inside a macro can't collide with the caller's. Identifiers passed in ($v:ident) refer to the caller's variables.",
+    "embedded": ""
+  },
+  {
+    "title": "Procedural macros",
+    "code": "#[derive(Debug, defmt::Format)]\n#[esp_hal::main]\n#[embassy_executor::task]\n\n#[proc_macro_derive(Register)]\npub fn derive(input: TokenStream) -> TokenStream { /* syn + quote */ }",
+    "explain": "derive, attribute and function-like. They run Rust code on token streams and live in a separate proc-macro crate.",
+    "embedded": "Entry points, async tasks and log formatting in embedded Rust are all proc macros."
+  }
+]

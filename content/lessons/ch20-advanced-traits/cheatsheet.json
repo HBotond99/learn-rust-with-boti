@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Associated type",
+    "code": "trait Sensor {\n    type Output;\n    fn read(&mut self) -> Self::Output;\n}\nimpl Sensor for Shunt { type Output = Amps; /* ... */ }\nfn read_n<S: Sensor>(s: &mut S) -> Vec<S::Output>",
+    "explain": "One output type per implementation. Generic code names it as S::Output.",
+    "embedded": "embedded-hal: ErrorType::Error, so each driver has exactly one error type."
+  },
+  {
+    "title": "Operator overloading",
+    "code": "use std::ops::{Add, Mul};\nimpl Add for Volts {            // Rhs = Self (default)\n    type Output = Volts;\n    fn add(self, r: Volts) -> Volts { Volts(self.0 + r.0) }\n}\nimpl Mul<Amps> for Volts {      // explicit Rhs\n    type Output = Watts;\n    fn mul(self, i: Amps) -> Watts { Watts(self.0 * i.0) }\n}",
+    "explain": "Operators are traits in std::ops. Rhs is a generic parameter with a default; Output is an associated type.",
+    "embedded": "Unit newtypes cost nothing at run time and catch V+A at compile time."
+  },
+  {
+    "title": "Fully qualified syntax & supertraits",
+    "code": "Thermometer::read(&s);\n<Bme280 as Barometer>::read(&s);\n\ntrait Labelled: std::fmt::Display {\n    fn label(&self) -> String { format!(\"[{self}]\") }\n}",
+    "explain": "<Type as Trait>::item picks between same-named items. `trait A: B` means every A is also a B.",
+    "embedded": ""
+  },
+  {
+    "title": "Newtype vs type alias",
+    "code": "struct Waveform(Vec<f32>);       // new type: can impl Display\ntype Conversion = fn(f32) -> f32; // just another name\ntype Result<T> = core::result::Result<T, I2cError>;",
+    "explain": "Newtypes get around the orphan rule and add type safety. Aliases only shorten names.",
+    "embedded": ""
+  },
+  {
+    "title": "Never type ! and DSTs",
+    "code": "fn halt(why: &str) -> ! { panic!(\"HALT: {why}\") }\nlet i = if ok { v / r } else { halt(\"short\") };\nfn show<T: ?Sized + Debug>(x: &T) {}",
+    "explain": "! coerces to any type. str, [T], dyn Trait are unsized and live behind pointers; ?Sized accepts them.",
+    "embedded": "fn main() -> ! { loop { ... } } and #[panic_handler] fn panic(_: &PanicInfo) -> !"
+  },
+  {
+    "title": "Function pointers vs closures",
+    "code": "type Conv = fn(f32) -> f32;\nlet t: [Conv; 2] = [c_to_k, |v| v * 1000.0];\nfn make_gain(k: f32) -> impl Fn(f32) -> f32 {\n    move |x| x * k\n}",
+    "explain": "fn pointers are plain code addresses (Copy, const-able); non-capturing closures coerce to them. Capturing closures need impl Fn or Box<dyn Fn>.",
+    "embedded": "Command dispatch tables and vector tables without any heap."
+  }
+]

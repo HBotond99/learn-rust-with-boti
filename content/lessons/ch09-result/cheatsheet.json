@@ -1,0 +1,44 @@
+[
+  {
+    "title": "Result<T, E>",
+    "code": "match \"38.5\".parse::<f32>() {\n    Ok(t) => use_limit(t),\n    Err(e) => log(e),\n}",
+    "explain": "Ok(value) or Err(reason). The value is inside, so you can't ignore the error by accident.",
+    "embedded": "embedded-hal drivers return Result<T, Self::Error> from every bus operation."
+  },
+  {
+    "title": "Custom error enum",
+    "code": "#[derive(Debug, Clone, Copy, PartialEq)]\npub enum SensorError {\n    Nack, Timeout,\n    CrcMismatch { expected: u8, got: u8 },\n    OutOfRange(f32),\n}",
+    "explain": "One variant per failure mode, carrying data for logging. The caller matches on it.",
+    "embedded": "Small Copy enums, no heap: fine on no_std."
+  },
+  {
+    "title": "? operator",
+    "code": "fn read(bus: &mut Bus) -> Result<f32, SensorError> {\n    let frame = bus.read()?;\n    decode(frame)\n}",
+    "explain": "Ok(v) → v; Err(e) → return Err(From::from(e)). Only in functions returning Result/Option.",
+    "embedded": ""
+  },
+  {
+    "title": "From for error conversion",
+    "code": "impl From<BusError> for SensorError {\n    fn from(e: BusError) -> Self {\n        match e { BusError::Nack => SensorError::Nack,\n                  BusError::Timeout => SensorError::Timeout }\n    }\n}",
+    "explain": "Lets ? convert lower-level errors automatically.",
+    "embedded": "HAL error → driver error → application error, one From per layer."
+  },
+  {
+    "title": "map_err & friends",
+    "code": "let t: f32 = s.trim().parse()\n    .map_err(|_| SensorError::BadConfig)?;\nres.ok();          // Result → Option\nopt.ok_or(err);    // Option → Result\nres.unwrap_or(0.0);",
+    "explain": "Convert an error by hand when there's no From impl, or switch between Option and Result.",
+    "embedded": ""
+  },
+  {
+    "title": "Display for errors",
+    "code": "impl fmt::Display for SensorError {\n    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n        match self {\n            SensorError::Nack => write!(f, \"sensor did not acknowledge (NACK)\"),\n            /* ... */\n        }\n    }\n}",
+    "explain": "Human-readable messages; to_string() comes for free. Debug is for developers.",
+    "embedded": "no_std: core::fmt::Display works the same; print via defmt or UART."
+  },
+  {
+    "title": "Bounded retry",
+    "code": "for _ in 0..n {\n    match read(bus) {\n        Ok(t) => return Ok(t),\n        Err(e) if e.is_transient() => last = e,\n        Err(e) => return Err(e),\n    }\n}\nErr(last)",
+    "explain": "Retry transient faults a fixed number of times; report permanent ones immediately.",
+    "embedded": "Plus hold-last-good-value and a fault counter that escalates to an alarm."
+  }
+]

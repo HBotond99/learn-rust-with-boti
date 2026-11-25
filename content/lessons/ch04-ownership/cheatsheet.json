@@ -1,0 +1,38 @@
+[
+  {
+    "title": "The three rules",
+    "code": "{\n    let buf = vec![0u16; 256]; // buf owns the heap block\n    // ... use buf ...\n}                              // buf dropped: memory freed",
+    "explain": "One owner per value, one at a time; the value is dropped when its owner goes out of scope.",
+    "embedded": "No GC, no manual free(): cleanup happens at a known line, which suits real-time code."
+  },
+  {
+    "title": "Move",
+    "code": "let a = String::from(\"ECG\");\nlet b = a;          // ownership moves to b\n// println!(\"{a}\"); // E0382: borrow of moved value",
+    "explain": "Assigning or passing a heap-owning value (String, Vec, Box) copies only the header and invalidates the source.",
+    "embedded": "A moved DMA buffer can't be touched by the old owner while the transfer runs."
+  },
+  {
+    "title": "Copy vs clone",
+    "code": "let x: u16 = 2048; let y = x;   // Copy: both valid\nlet s = String::from(\"kp\");\nlet t = s.clone();              // explicit deep copy",
+    "explain": "Integers, floats, bool, char and arrays/tuples of them are Copy. Everything that owns resources needs an explicit .clone().",
+    "embedded": "A visible clone() makes RAM copies easy to spot on a 400 KB chip."
+  },
+  {
+    "title": "Move in, move out",
+    "code": "fn add_crc(mut f: Vec<u8>) -> Vec<u8> {\n    f.push(crc(&f));\n    f\n}\nlet frame = add_crc(frame);",
+    "explain": "A function parameter takes ownership. Return the value to give ownership back. `mut` on the parameter lets the function change it.",
+    "embedded": ""
+  },
+  {
+    "title": "Drop / RAII",
+    "code": "impl Drop for OutputPin {\n    fn drop(&mut self) { self.set_low(); }\n}\ndrop(pin); // end ownership early",
+    "explain": "Drop runs automatically when the owner goes out of scope. drop(x) just takes ownership and lets x go.",
+    "embedded": "Fail-safe cleanup: pins to a safe level, mutex guards unlock, DMA stops before its buffer is freed."
+  },
+  {
+    "title": "Peripherals as unique values",
+    "code": "let p = esp_hal::init(esp_hal::Config::default());\nlet led = Output::new(p.GPIO8, Level::High, OutputConfig::default());\n// Output::new(p.GPIO8, ...) again -> E0382",
+    "explain": "Each peripheral is a value with one owner. Moving it into a driver means nobody else can use it.",
+    "embedded": "Two drivers configuring the same pin becomes a compile error instead of a bring-up bug."
+  }
+]

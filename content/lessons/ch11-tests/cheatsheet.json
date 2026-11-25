@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Unit test module",
+    "code": "#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn full_scale_is_3300_mv() {\n        assert_eq!(adc_to_mv(4095), 3300, \"12-bit full scale\");\n    }\n}",
+    "explain": "#[cfg(test)] compiles the module only for cargo test. use super::* gives access to private items.",
+    "embedded": "Test code never ends up in the firmware image."
+  },
+  {
+    "title": "Assertions",
+    "code": "assert!(duty <= 100, \"duty {duty} too high\");\nassert_eq!(crc, 0xF4, \"reference frame CRC\");\nassert_ne!(state, State::Fault);\nassert!((t - 25.0).abs() <= 1e-3, \"got {t}\");",
+    "explain": "Add a message that explains the value. Compare floats with a tolerance, never ==.",
+    "embedded": ""
+  },
+  {
+    "title": "should_panic & Result tests",
+    "code": "#[test]\n#[should_panic(expected = \"window size\")]\nfn rejects_zero() { MovingAverage::<i32>::new(0); }\n\n#[test]\nfn init() -> Result<(), I2cError> {\n    configure(&mut bus)?;\n    Ok(())\n}",
+    "explain": "expected = checks the panic message. A Result test fails on Err and lets you use ?.",
+    "embedded": ""
+  },
+  {
+    "title": "Running tests",
+    "code": "cargo test                     # everything\ncargo test checksum            # name filter\ncargo test -- --test-threads=1\ncargo test -- --show-output\ncargo test -- --ignored        # #[ignore] tests\ncargo test --test tmp102       # tests/tmp102.rs",
+    "explain": "Before -- : cargo options. After -- : test binary options.",
+    "embedded": "Mark slow hardware-in-the-loop tests #[ignore]."
+  },
+  {
+    "title": "Unit vs integration",
+    "code": "src/lib.rs        // mod tests: private access\ntests/tmp102.rs   // separate crate: use my_driver::*;\ntests/common/mod.rs  // shared helpers",
+    "explain": "Integration tests see only the pub API. Keep logic in lib.rs so it can be tested.",
+    "embedded": ""
+  },
+  {
+    "title": "A recording mock",
+    "code": "impl I2c for MockI2c {\n    fn write(&mut self, a: u8, b: &[u8]) -> Result<(), I2cError> {\n        self.writes.push((a, b.to_vec()));\n        Ok(())\n    }\n    /* write_read: pop a queued answer, panic on mismatch */\n}",
+    "explain": "Record what the driver sends, replay scripted answers, inject faults, fail loudly on surprises.",
+    "embedded": "Ready-made: embedded-hal-mock. On target: embedded-test or defmt-test with probe-rs."
+  }
+]

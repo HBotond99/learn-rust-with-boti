@@ -1,0 +1,14 @@
+[
+  {
+    "title": "Cargo everyday commands",
+    "code": "cargo new name     // new project\ncargo check        // fast type-check\ncargo build --release\ncargo test\ncargo run",
+    "explain": "cargo is the build system, package manager and test runner in one.",
+    "embedded": "For the ESP32-C3: `cargo run --release` with espflash configured as the runner flashes and opens the serial monitor."
+  },
+  {
+    "title": "Bare-metal crate attributes",
+    "code": "#![no_std]   // only `core`, no OS\n#![no_main]  // entry point comes from the HAL\nfn main() -> ! { loop {} }",
+    "explain": "`!` is the never type: firmware main loops never return.",
+    "embedded": "`core` still gives you integers, slices, Option/Result, iterators, formatting. You lose files, threads and the heap (unless you add an allocator)."
+  }
+]

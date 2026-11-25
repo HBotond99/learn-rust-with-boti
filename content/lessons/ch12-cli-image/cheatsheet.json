@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Command-line arguments",
+    "code": "let args: Vec<String> = std::env::args().collect();\n// args[0] = program, args[1..] = user input\nlet config = Config::build(&args)?;",
+    "explain": "Collect the arguments, then parse them in a constructor that returns Result.",
+    "embedded": ""
+  },
+  {
+    "title": "Fallible constructor",
+    "code": "impl Config {\n    pub fn build(args: &[String]) -> Result<Config, &'static str> {\n        if args.len() < 4 { return Err(\"usage: imgtool <in> <out> <op>\"); }\n        /* … */\n    }\n}",
+    "explain": "Name it build (not new) when it can fail. Literal messages are &'static str.",
+    "embedded": ""
+  },
+  {
+    "title": "Thin main.rs",
+    "code": "let config = Config::build(&args).unwrap_or_else(|err| {\n    eprintln!(\"Problem parsing arguments: {err}\");\n    process::exit(1);\n});\nif let Err(e) = imgtool::run(config) {\n    eprintln!(\"Application error: {e}\");\n    process::exit(1);\n}",
+    "explain": "main only reports errors; logic lives in lib.rs where tests can reach it.",
+    "embedded": "Same split on firmware: a thin #[entry]/main, testable logic in a library crate."
+  },
+  {
+    "title": "Box<dyn Error> and ?",
+    "code": "pub fn run(c: Config) -> Result<(), Box<dyn Error>> {\n    let bytes = fs::read(&c.input)?;   // io::Error\n    let img = parse_pgm(&bytes)?;      // String\n    fs::write(&c.output, to_pgm(&img))?;\n    Ok(())\n}",
+    "explain": "? converts any error type into the boxed trait object.",
+    "embedded": "No heap on bare metal: firmware uses a concrete error enum instead."
+  },
+  {
+    "title": "Env vars & stderr",
+    "code": "let verbose = std::env::var(\"IMGTOOL_VERBOSE\").is_ok();\neprintln!(\"imgtool: {w}x{h}\");   // stderr\nprintln!(\"result\");              // stdout\nunsafe { std::env::set_var(\"K\", \"v\") }  // edition 2024",
+    "explain": "Diagnostics go to stderr so `> file` redirects only the real output. set_var is unsafe since edition 2024.",
+    "embedded": ""
+  },
+  {
+    "title": "PGM P5 & histogram equalization",
+    "code": "// \"P5\\n{w} {h}\\n255\\n\" + w*h raw bytes\nlet den = n - cdf_min;\nlut[v] = ((cdf[v] - cdf_min) * 255 + den / 2) / den;",
+    "explain": "Simplest grayscale file format. Equalization maps each level through the normalized cumulative histogram.",
+    "embedded": "Integer-only LUT: fast on an FPU-less MCU, one table lookup per pixel."
+  }
+]

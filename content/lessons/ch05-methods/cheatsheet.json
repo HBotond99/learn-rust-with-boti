@@ -1,0 +1,32 @@
+[
+  {
+    "title": "impl block & method call",
+    "code": "impl DcMotor {\n    fn stall_current(&self, v: f32) -> f32 { v / self.r_ohm }\n}\nlet i = motor.stall_current(12.0);\n// same as DcMotor::stall_current(&motor, 12.0)",
+    "explain": "Methods take self first and are called with dot syntax. Rust inserts & / &mut automatically.",
+    "embedded": ""
+  },
+  {
+    "title": "The three receivers",
+    "code": "fn integral(&self) -> f32      // read only\nfn reset(&mut self)            // modify in place\nfn with_limits(self, ..) -> Self // consume, return new",
+    "explain": "&self borrows, &mut self borrows exclusively, self takes ownership (the caller can't use the old value).",
+    "embedded": "HAL builders and type-state conversions take self: pin.into_push_pull_output()."
+  },
+  {
+    "title": "Associated functions & Self",
+    "code": "impl Pid {\n    pub fn new(kp: f32, ki: f32, kd: f32, dt: f32) -> Self {\n        Self { kp, ki, kd, dt, integral: 0.0, /* … */ }\n    }\n}\nlet pid = Pid::new(0.02, 2.0, 0.0, 0.001);",
+    "explain": "No self parameter → called as Type::name(). `new` is a convention; Self aliases the impl type.",
+    "embedded": "Driver constructors: Led::new(pin), Uart::new(peripheral, config)."
+  },
+  {
+    "title": "Private fields, multiple impl blocks",
+    "code": "pub struct Pid { integral: f32 /* private */ }\nimpl Pid { /* construction */ }\nimpl Pid { /* runtime */ }",
+    "explain": "Fields without pub are only visible in their module, so outside code must go through your methods. A type can have many impl blocks.",
+    "embedded": "Keeps invariants (limits, anti-windup) impossible to bypass."
+  },
+  {
+    "title": "Discrete PID with anti-windup",
+    "code": "let e = sp - y;\nlet d = if self.first { 0.0 } else { self.kd * (e - self.prev_error) / self.dt };\nlet i_new = self.integral + e * self.dt;\nlet u = self.kp * e + self.ki * i_new + d;\nif !((u > self.out_max && e > 0.0) || (u < self.out_min && e < 0.0)) {\n    self.integral = i_new;\n}\nself.prev_error = e; self.first = false;\nu.clamp(self.out_min, self.out_max)",
+    "explain": "Clamp the output to what the actuator can do, and stop integrating while saturated in the direction of the error.",
+    "embedded": "No FPU on the ESP32-C3: f32 is fine at 1 kHz; use fixed-point for fast current loops."
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "title": "match with bindings",
+    "code": "match state {\n    PumpState::Infusing { rate_ml_h, .. } => rate_ml_h,\n    PumpState::Alarm(AlarmKind::Occlusion { kpa }) => kpa,\n    _ => 0.0,\n}",
+    "explain": "Arms are tried top to bottom; patterns destructure and bind; `..` ignores the remaining fields. match is an expression.",
+    "embedded": ""
+  },
+  {
+    "title": "Exhaustiveness (no `_`)",
+    "code": "match state {\n    Priming { .. } | Infusing { .. } => true,\n    Idle | Ready | Paused { .. } | Complete | Alarm(_) => false,\n}",
+    "explain": "Every variant must be covered (E0004 otherwise). Without a wildcard, adding a variant breaks every match that must decide about it.",
+    "embedded": "A compiler-checked argument that every state is handled (IEC 62304, functional safety)."
+  },
+  {
+    "title": "Tuples, |, guards, @",
+    "code": "match (state, event) {\n    (Priming { .. } | Infusing { .. }, Event::AirDetected) => Alarm(AirInLine),\n    (Infusing { .. }, Event::Pressure { kpa }) if kpa > 80.0 => Alarm(Occlusion { kpa }),\n    (s @ Alarm(_), _) => s,\n    (s, _) => s,\n}",
+    "explain": "Tuple patterns make transition tables. `|` = or, `if` = guard (not counted for exhaustiveness), `name @ pat` binds the whole value.",
+    "embedded": "Protocol parsers and state machines as one pure, testable function."
+  },
+  {
+    "title": "if let",
+    "code": "if let PumpState::Alarm(kind) = state {\n    buzzer(kind);\n} else {\n    buzzer_off();\n}",
+    "explain": "Run code for one pattern only. Not exhaustive: use it where ignoring the other cases is fine.",
+    "embedded": "if let Some(byte) = uart.try_read() { … }"
+  },
+  {
+    "title": "let … else",
+    "code": "let PumpState::Alarm(kind) = state else {\n    return None;\n};\n// kind is in scope here",
+    "explain": "Bind or diverge (return / break / continue / panic). Keeps the happy path unindented.",
+    "embedded": "let Some(frame) = parse(buf) else { continue; };"
+  }
+]

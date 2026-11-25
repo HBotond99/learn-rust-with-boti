@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Closure syntax",
+    "code": "let k = 2.5;\nlet scale = |x: f32| k * x;        // one expression\nlet clip = |x: f32| {               // block body\n    x.clamp(-1.0, 1.0)\n};",
+    "explain": "Anonymous function that can use local variables. Parameter types are usually inferred.",
+    "embedded": "Packs calibration data and behaviour into one value, instead of a function pointer + void* context."
+  },
+  {
+    "title": "Capture modes & move",
+    "code": "let f = |s| s > limit;        // &limit\nlet mut g = |_| n += 1;        // &mut n\nlet h = move |i| table[i];     // owns table",
+    "explain": "The compiler borrows as little as possible. `move` forces ownership: needed when the closure outlives the scope.",
+    "embedded": "Closures handed to threads, executors or stored in statics need `move`."
+  },
+  {
+    "title": "Fn / FnMut / FnOnce",
+    "code": "fn run<F: Fn(f32) -> f32>(f: F)        // only reads\nfn each<F: FnMut(f32)>(mut f: F)       // mutates state\nfn once<F: FnOnce() -> Buf>(f: F)      // consumes captures",
+    "explain": "Fn ⊂ FnMut ⊂ FnOnce. Ask for the loosest bound that works; callers can then pass more kinds of closures.",
+    "embedded": "critical_section::with takes an FnOnce: it runs exactly once with interrupts masked."
+  },
+  {
+    "title": "Returning a closure",
+    "code": "fn make_linear(k: f32, d: f32) -> impl Fn(f32) -> f32 {\n    move |x| k * x + d\n}\nfn pick(n: u8) -> Box<dyn Fn(f32) -> f32> {\n    if n == 0 { Box::new(|x| x) } else { Box::new(move |x| x * n as f32) }\n}",
+    "explain": "impl Fn = one concrete type, no heap. Box<dyn Fn> = different closures behind one type (heap + vtable).",
+    "embedded": "Prefer impl Fn in firmware: no allocator, inlinable. Box<dyn Fn> needs alloc."
+  },
+  {
+    "title": "Composing blocks",
+    "code": "fn compose<F, G>(f: F, g: G) -> impl Fn(f32) -> f32\nwhere F: Fn(f32) -> f32, G: Fn(f32) -> f32 {\n    move |x| g(f(x))\n}",
+    "explain": "Generic functions over closures build block diagrams; the compiler inlines the whole chain.",
+    "embedded": "Linearise → deadband → gain as one zero-cost function on the MCU."
+  }
+]

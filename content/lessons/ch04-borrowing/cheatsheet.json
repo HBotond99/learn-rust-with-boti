@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Shared borrow &",
+    "code": "fn mean(s: &Vec<i16>) -> f32 { /* read only */ }\nlet m = mean(&adc);   // adc is still yours",
+    "explain": "&x lends x for reading. The owner doesn't change; the borrow ends at its last use.",
+    "embedded": "A read-only parameter documents that the function won't touch your buffer."
+  },
+  {
+    "title": "Mutable borrow &mut",
+    "code": "fn offset(s: &mut Vec<i16>, o: i16) {\n    for x in s.iter_mut() { *x -= o; }\n}\nlet mut adc = vec![2051, 2049];\noffset(&mut adc, 2048);",
+    "explain": "&mut x lends x for writing; x must be declared mut. *r reaches the value behind a reference.",
+    "embedded": "Calibrate a sample buffer in place: no copy, no allocation."
+  },
+  {
+    "title": "Many readers XOR one writer",
+    "code": "let r = &buf;\n// let w = &mut buf;  // E0502 while r is still used\nprintln!(\"{r:?}\");\nlet w = &mut buf;     // OK: r is finished",
+    "explain": "Any number of & or exactly one &mut at a time. Two &mut at once is E0499.",
+    "embedded": "No half-written buffer can be read: data races are compile errors."
+  },
+  {
+    "title": "&mut → & coercion",
+    "code": "fn remove_baseline(s: &mut Vec<i16>) {\n    let m = mean(s);   // lends a shared view\n    for x in s.iter_mut() { *x -= m as i16; }\n}",
+    "explain": "A &mut T can be passed where &T is expected. Read first, then write.",
+    "embedded": ""
+  },
+  {
+    "title": "No dangling references",
+    "code": "fn frame() -> &Vec<u8> { .. }  // E0106\nfn frame() -> Vec<u8> { .. }   // return owned",
+    "explain": "A reference can't outlive its value. Return owned data from functions that create it.",
+    "embedded": "No more returning a pointer to a stack buffer that an ISR will overwrite."
+  },
+  {
+    "title": "Ping-pong buffers",
+    "code": "std::mem::swap(&mut ready, &mut filling);\nfilling.clear();   // keeps capacity",
+    "explain": "mem::swap exchanges two values behind &mut references without copying their contents.",
+    "embedded": "Double-buffered DMA: the transfer owns one buffer while the CPU processes the other."
+  }
+]

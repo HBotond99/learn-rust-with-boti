@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Size-optimised release profile",
+    "code": "[profile.release]\nopt-level = \"s\"     # or \"z\"\nlto = \"fat\"\ncodegen-units = 1\npanic = \"abort\"\ndebug = 2           # stays in the ELF, not in flash",
+    "explain": "Profiles override compiler settings for cargo build (dev) and cargo build --release.",
+    "embedded": "Measure with cargo size / cargo bloat. Set opt-level = \"s\" in [profile.dev] too if debug builds are too slow."
+  },
+  {
+    "title": "Features",
+    "code": "[features]\ndefault = [\"esp32c3\"]\nesp32c3 = [\"esp-hal/esp32c3\"]\ndefmt = [\"dep:defmt\"]\n\n#[cfg(feature = \"esp32c3\")]\nconst LED_PIN: u8 = 8;",
+    "explain": "Named compile-time switches. Keep them additive; build with --no-default-features --features x.",
+    "embedded": "One driver crate for many chips; optional logging backends."
+  },
+  {
+    "title": "#[cfg] vs cfg!()",
+    "code": "#[cfg(target_arch = \"riscv32\")]\nfn cycles() -> u32 { /* ... */ }\n\nlet p = if cfg!(debug_assertions) { \"debug\" } else { \"release\" };",
+    "explain": "#[cfg] removes the item entirely; cfg!() is a bool constant, and both branches must compile.",
+    "embedded": "target_os = \"none\" means bare metal; target_arch = \"riscv32\" for the ESP32-C3."
+  },
+  {
+    "title": "Associated consts for board config",
+    "code": "trait Board { const LED_PIN: u8; const CPU_HZ: u32; }\nstruct C3;\nimpl Board for C3 { const LED_PIN: u8 = 8; const CPU_HZ: u32 = 160_000_000; }\nfn pin<B: Board>() -> u8 { B::LED_PIN }",
+    "explain": "Type-level configuration: generic code reads B::CONST, monomorphised to literals.",
+    "embedded": "A type-safe alternative to #ifdef pin maps."
+  },
+  {
+    "title": "const fn & compile-time asserts",
+    "code": "const fn lsb_uv(vref_mv: u32, bits: u8) -> u32 {\n    (vref_mv as u64 * 1000 / (1u64 << bits)) as u32\n}\nconst LSB: u32 = lsb_uv(3300, 12);\nconst _: () = assert!(LSB > 0, \"ADC too fine\");",
+    "explain": "const fn runs at compile time in const contexts. loop/while/if/match allowed, for loops not.",
+    "embedded": "Timer prescalers, baud divisors, lookup tables baked into flash; impossible configs fail the build."
+  },
+  {
+    "title": "Doc comments & doc tests",
+    "code": "//! crate-level docs\n/// Item docs.\n/// ```\n/// assert_eq!(task::adc_lsb_uv(3300, 12), 805);\n/// ```\npub const fn adc_lsb_uv(/* ... */)",
+    "explain": "cargo doc --open renders docs; cargo test runs the code blocks. Sections: Examples, Panics, Errors, Safety.",
+    "embedded": "cargo install espflash / probe-rs-tools / cargo-binutils for flashing and size analysis."
+  }
+]

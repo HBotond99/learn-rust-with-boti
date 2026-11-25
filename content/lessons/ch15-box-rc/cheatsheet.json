@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Box<T> & recursive types",
+    "code": "enum Expr {\n    Const(f32),\n    Input,\n    Add(Box<Expr>, Box<Expr>),\n}\nlet inner: Expr = *boxed;   // move out of the box",
+    "explain": "Box = single owner, value on the heap, pointer-sized. Breaks infinite-size recursion (E0072).",
+    "embedded": "Needs a global allocator (esp-alloc). Large buffers: Box at startup or a static."
+  },
+  {
+    "title": "Deref / DerefMut",
+    "code": "impl Deref for SampleBuf {\n    type Target = [f32];\n    fn deref(&self) -> &[f32] { &self.data }\n}\nlet n = buf.len();   // slice method\nrms(&buf);           // &SampleBuf -> &[f32]",
+    "explain": "Makes a wrapper act like a reference: *, target methods, and automatic deref coercion.",
+    "embedded": "PAC register blocks and HAL buffer wrappers deref to the underlying type."
+  },
+  {
+    "title": "Drop (RAII guard)",
+    "code": "impl Drop for MotorGuard {\n    fn drop(&mut self) { self.pwm.set_duty(0); }\n}\nlet _motor = MotorGuard::start(pwm);  // NOT `let _ =`\ndrop(guard);                          // end early",
+    "explain": "Runs on every exit path (return, ?, panic), in reverse declaration order. `let _ =` drops immediately.",
+    "embedded": "Fail-safe states: motor off, valve closed, chip-select released."
+  },
+  {
+    "title": "Rc<T> shared ownership",
+    "code": "let table = Rc::new(CalTable { .. });\nlet t2 = Rc::clone(&table);     // count + 1, no deep copy\nRc::strong_count(&table)        // 2",
+    "explain": "Several owners of one read-only value; freed when the last owner drops. Single-threaded (Arc for threads).",
+    "embedded": "Rare in firmware; common in host tools, simulators and GUI code."
+  },
+  {
+    "title": "Heap on a microcontroller",
+    "code": "esp_alloc::heap_allocator!(size: 72 * 1024);\n// alternatives without heap:\nstatic BUF: StaticCell<[u8; 1024]> = StaticCell::new();\nlet v: heapless::Vec<u16, 64> = heapless::Vec::new();",
+    "explain": "Allocate at startup = fine. Allocate in an ISR or hard real-time loop = avoid (unbounded time, fragmentation).",
+    "embedded": "Without `alloc`, Box/Rc/Vec don't exist, so heap use is always visible."
+  }
+]

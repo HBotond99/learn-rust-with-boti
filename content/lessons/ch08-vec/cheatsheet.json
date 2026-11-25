@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Creating a Vec",
+    "code": "let mut v: Vec<u16> = Vec::new();\nlet w = vec![0u16; 64];\nlet r = Vec::<u16>::with_capacity(256);",
+    "explain": "Growable array on the heap. with_capacity reserves room so the first n pushes never reallocate.",
+    "embedded": "No allocator on most no_std firmware: use heapless::Vec<T, N> or a plain [T; N]."
+  },
+  {
+    "title": "Access: index vs get",
+    "code": "let s = v[2];            // panics if out of bounds\nlet m = v.get(7);        // Option<&u16>\nlet last = v.pop();      // Option<u16>\nv.len(); v.is_empty();",
+    "explain": "Use v[i] for indices you know are valid, get(i) for indices that come from outside.",
+    "embedded": "Never index with a value received over UART without checking it."
+  },
+  {
+    "title": "Iterating",
+    "code": "for s in &v { }          // &u16\nfor s in &mut v { *s -= 2048; }\nfor s in v { }           // consumes v",
+    "explain": "Borrow to read, borrow mutably to change in place (*s dereferences), or take ownership.",
+    "embedded": "In-place DC-offset removal over a capture buffer: no copy."
+  },
+  {
+    "title": "len, capacity, reallocation",
+    "code": "let mut v = Vec::with_capacity(2);\nv.push(1); v.push(2);\nv.push(3);  // len == cap → allocate bigger, copy, free",
+    "explain": "A Vec is pointer + len + capacity. A push at full capacity reallocates and copies everything.",
+    "embedded": "Reallocation = unbounded time + fragmentation. Not inside an interrupt or control loop."
+  },
+  {
+    "title": "heapless::Vec",
+    "code": "use heapless::Vec;\nlet mut buf: Vec<u16, 32> = Vec::new();\nif buf.push(s).is_err() { /* full */ }",
+    "explain": "Same API as Vec, capacity fixed at compile time, push returns Result<(), T>.",
+    "embedded": "RAM use known at link time. Can live in a static."
+  },
+  {
+    "title": "Const generics & ring buffer",
+    "code": "struct RingBuffer<const N: usize> {\n    buf: [u16; N], head: usize, len: usize,\n}\nimpl<const N: usize> RingBuffer<N> { }\n// write at (head + len) % N",
+    "explain": "A number as a type parameter: RingBuffer<16> and RingBuffer<500> are different types with exactly the memory they need.",
+    "embedded": "Last-N-samples window: moving average, pre-trigger buffer, ECG history."
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Package, crate, module",
+    "code": "blinky/\n├── Cargo.toml        // package\n└── src/\n    ├── main.rs       // binary crate root\n    └── lib.rs        // library crate root (module `crate`)",
+    "explain": "A package builds at most one library crate and any number of binaries. Modules form a tree inside each crate.",
+    "embedded": "Keep hardware-independent logic in lib.rs so it can be tested on the PC."
+  },
+  {
+    "title": "Private by default",
+    "code": "pub mod hal {\n    pub mod gpio {\n        pub struct Output { pin: u8 }    // fields private\n        fn mask(pin: u8) -> u32 { 1 << pin }\n    }\n}",
+    "explain": "Items are private to their module (children see parents, not the reverse). pub struct does not make fields pub; pub enum makes variants pub.",
+    "embedded": "A private field + a pub constructor = an invariant the rest of the firmware can't break."
+  },
+  {
+    "title": "Paths",
+    "code": "use crate::hal::gpio::Output;   // absolute\nuse super::drivers::led::Led;  // parent module\nself::helper();                // current module",
+    "explain": "crate:: starts at this crate's root, super:: goes one level up, external crates by name.",
+    "embedded": "esp_hal::gpio::Output, embedded_hal::digital::OutputPin"
+  },
+  {
+    "title": "Restricted visibility",
+    "code": "pub(crate) fn mask(pin: u8) -> u32 { 1 << pin }\npub(super) fn calibrate() {}",
+    "explain": "pub(crate): the whole crate but not its users. pub(super): the parent module only.",
+    "embedded": "Share helpers between HAL modules without making them part of the public API."
+  },
+  {
+    "title": "use, as, pub use",
+    "code": "use crate::pac::{self, Gpio};\nuse crate::drivers::led::Led as StatusLed;\npub use drivers::led::Led;   // re-export: task::Led",
+    "explain": "use creates a shortcut in the current module only. pub use publishes an item at a new path.",
+    "embedded": "Crate preludes (esp_hal::prelude::*) are collections of re-exports."
+  },
+  {
+    "title": "Modules in files",
+    "code": "// src/lib.rs\npub mod hal;      // → src/hal.rs\n// src/hal.rs\npub mod gpio;     // → src/hal/gpio.rs",
+    "explain": "`mod name;` loads the body from a file. Paths and visibility stay exactly the same as inline modules.",
+    "embedded": ""
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Integer types",
+    "code": "let px: u8 = 200;      // 0..=255\nlet s: i16 = -1200;    // -32768..=32767\nlet t: u32 = 16_000_000;\nlet i: usize = 3;      // indexes & lengths",
+    "explain": "Signed i8..i128, unsigned u8..u128, pointer-sized isize/usize. No implicit conversions.",
+    "embedded": "usize is 32 bit on the ESP32-C3. u32 is the native word size and fastest."
+  },
+  {
+    "title": "Explicit overflow behaviour",
+    "code": "a.wrapping_add(b)    // modular: timers, checksums\na.saturating_add(b)  // clamp: pixels, actuators\na.checked_add(b)     // Option: Some(v) / None\nnow.wrapping_sub(before) // elapsed ticks",
+    "explain": "Plain + panics on overflow in debug builds and wraps in release. Say what you mean.",
+    "embedded": "Timer wrap-around: wrapping_sub gives the right interval across the overflow."
+  },
+  {
+    "title": "Number conversions",
+    "code": "let w = u32::from(raw_u16);        // lossless\nlet n = u8::try_from(x)?;          // fallible\nlet t = x as u8;                   // truncating!",
+    "explain": "from = can never fail; try_from = returns Err if it doesn't fit; as = bit-level cast.",
+    "embedded": "Widen before multiplying: u32::from(raw) * 3300 / 4095."
+  },
+  {
+    "title": "Floats",
+    "code": "let g: f32 = 0.8;\nlet x = 2.5;       // f64 by default\nlet y = 3.3_f32;",
+    "explain": "f32 and f64. NaN != NaN, so floats are only PartialEq / PartialOrd.",
+    "embedded": "ESP32-C3 has no FPU: prefer fixed-point integers (mV, hundredths of °C)."
+  },
+  {
+    "title": "Tuples",
+    "code": "let r: (u16, u32) = (2048, 1650);\nlet (raw, mv) = r;\nlet mv = r.1;\nfn min_max(..) -> (u16, u16)",
+    "explain": "Fixed-size group of mixed types. Destructure with let, or access with .0 .1",
+    "embedded": "Return several results from one function without a struct."
+  },
+  {
+    "title": "Arrays",
+    "code": "let buf: [u16; 8] = [0; 8];\nlet first = buf[0];\nlet n = buf.len();\nfor s in buf { /* ... */ }",
+    "explain": "Fixed length known at compile time, stack-allocated, bounds-checked indexing.",
+    "embedded": "No heap needed. Out-of-bounds panics instead of corrupting neighbouring RAM."
+  }
+]

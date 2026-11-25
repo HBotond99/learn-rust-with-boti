@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Generic function",
+    "code": "fn largest<T: PartialOrd + Copy>(s: &[T]) -> Option<T> {\n    let mut max = *s.first()?;\n    for &x in s { if x > max { max = x; } }\n    Some(max)\n}",
+    "explain": "Declare the type parameter in <…> after the name. Bounds after the colon say what T can do.",
+    "embedded": "One peak detector for i32 counts, f32 volts and u8 pixels."
+  },
+  {
+    "title": "Common bounds",
+    "code": "T: PartialOrd      // < >\nT: Copy            // read by value from a slice\nT: Into<f64>       // let x: f64 = t.into();\nT: Copy + Into<f64> // combine with +",
+    "explain": "Inside a generic function you can only use what the bounds promise. Error E0369 means a missing bound.",
+    "embedded": "Into<f64> is lossless for i32, u16, u8 and f32, not for i64."
+  },
+  {
+    "title": "Generic struct & enum",
+    "code": "struct Reading<T> { value: T, timestamp_ms: u32 }\nenum Option<T> { Some(T), None }\nenum Result<T, E> { Ok(T), Err(E) }",
+    "explain": "The type is filled in at use: Reading<f32>, Reading<i32>, Reading<[u8; 3]>.",
+    "embedded": ""
+  },
+  {
+    "title": "impl blocks: generic, bounded, concrete",
+    "code": "impl<T> Reading<T> { fn new(..) }              // every T\nimpl<T: Into<f64> + Copy> Reading<T> { .. }   // numeric T\nimpl Reading<f32> { fn to_millivolts(..) }      // only f32",
+    "explain": "Each block can have its own bounds; methods exist only where they make sense.",
+    "embedded": "Concrete impls are a neat place for unit conversions (float volts → integer mV for an FPU-less MCU)."
+  },
+  {
+    "title": "Generic method",
+    "code": "impl ExpFilter {\n    fn update<T: Into<f64>>(&mut self, x: T) -> f64 {\n        let x: f64 = x.into();\n        /* … */\n    }\n}",
+    "explain": "A method can declare its own type parameters, even on a non-generic struct.",
+    "embedded": ""
+  },
+  {
+    "title": "Monomorphization",
+    "code": "largest(&counts);  // largest::<i32>\nlargest(&volts);   // largest::<f32>\nlargest::<u8>(&px); // turbofish: explicit T",
+    "explain": "One specialized copy per concrete type: zero run-time cost, more code.",
+    "embedded": "Watch flash on small parts: cargo bloat, opt-level = \"s\", thin generic wrappers around a non-generic core."
+  }
+]

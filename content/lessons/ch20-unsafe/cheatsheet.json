@@ -1,0 +1,44 @@
+[
+  {
+    "title": "The five unsafe superpowers",
+    "code": "unsafe {\n    *raw_ptr = 1;          // 1. deref raw pointer\n    danger();              // 2. call unsafe fn\n    COUNTER += 1;          // 3. static mut\n}\nunsafe impl Send for Dma {} // 4. unsafe trait\nlet f = unsafe { u.bits };  // 5. union field",
+    "explain": "Only these five. The borrow checker and type checks still run inside unsafe.",
+    "embedded": "Every PAC/HAL is built on 1 and 2: raw pointers to register addresses."
+  },
+  {
+    "title": "Raw pointers",
+    "code": "let p = &raw mut sample;          // *mut u16\nlet r = 0x6000_4004 as *const u32;\nlet v = unsafe { *p };\nlet q = unsafe { r.byte_add(4) }; // pointer arithmetic",
+    "explain": "Creating raw pointers is safe; dereferencing them is unsafe. They can be null, dangling or aliased.",
+    "embedded": ""
+  },
+  {
+    "title": "Safe abstraction over unsafe",
+    "code": "/// # Safety\n/// ptr must be valid and aligned while Reg lives.\npub unsafe fn new(ptr: *mut u32) -> Reg { Reg { ptr } }\n\npub fn read(&self) -> u32 {\n    // SAFETY: guaranteed by `new`'s contract\n    unsafe { core::ptr::read_volatile(self.ptr) }\n}",
+    "explain": "One documented promise at construction, safe methods after. Each unsafe block gets a // SAFETY: comment.",
+    "embedded": "Exactly how svd2rust PACs and esp-hal expose registers."
+  },
+  {
+    "title": "Volatile register access",
+    "code": "use core::ptr::{read_volatile, write_volatile};\nconst W1TS: *mut u32 = 0x6000_4008 as *mut u32;\nunsafe { write_volatile(W1TS, 1 << 8) } // GPIO8 high",
+    "explain": "Volatile = the access really happens, in program order. Never optimized away or merged.",
+    "embedded": "ESP32-C3: GPIO base 0x6000_4000, OUT +0x04, W1TS +0x08, W1TC +0x0C, ENABLE +0x20, IN +0x3C (see TRM)."
+  },
+  {
+    "title": "Bit fields",
+    "code": "let shift = mask.trailing_zeros();\nlet new = (old & !mask) | ((value << shift) & mask);\nlet field = (reg & mask) >> shift;",
+    "explain": "Clear the field, then OR in the shifted, truncated value. Guard mask == 0.",
+    "embedded": "Read-modify-write is not atomic: do it in a critical section if an ISR touches the same register."
+  },
+  {
+    "title": "FFI (edition 2024)",
+    "code": "unsafe extern \"C\" {\n    safe fn abs(x: i32) -> i32;\n    unsafe fn strlen(s: *const u8) -> usize;\n}\n#[unsafe(no_mangle)]\npub extern \"C\" fn rust_cb(x: f32) -> f32 { x }",
+    "explain": "extern blocks must be `unsafe extern`; items can be marked `safe fn`. Exported symbols use #[unsafe(no_mangle)].",
+    "embedded": "Linking Rust with ESP-IDF C components or vendor DSP libraries."
+  },
+  {
+    "title": "Instead of static mut",
+    "code": "use core::sync::atomic::{AtomicU32, Ordering};\nstatic TICKS: AtomicU32 = AtomicU32::new(0);\nTICKS.fetch_add(1, Ordering::Relaxed);",
+    "explain": "References to static mut are a deny-by-default error in edition 2024 (static_mut_refs). Use atomics or a Mutex.",
+    "embedded": "ISR ↔ main communication: atomics, or critical_section::Mutex<RefCell<T>>."
+  }
+]

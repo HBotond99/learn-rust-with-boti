@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Function signature",
+    "code": "fn clamp_percent(x: i32) -> u8 {\n    /* ... */\n}",
+    "explain": "Parameter and return types are mandatory. snake_case names.",
+    "embedded": "Keep control laws as pure functions: testable on the PC, reused on the MCU."
+  },
+  {
+    "title": "Implicit return & early return",
+    "code": "fn ms(t: u32) -> u32 {\n    if t == 0 { return 0; }   // early exit\n    t / 16_000                // no semicolon = value\n}",
+    "explain": "The last expression without `;` is the result. A trailing `;` gives `()` → E0308.",
+    "embedded": ""
+  },
+  {
+    "title": "if as an expression",
+    "code": "let duty = if x > 100 { 100 }\n           else if x < 0 { 0 }\n           else { x };",
+    "explain": "Condition must be bool (no int-as-bool). All branches must have the same type.",
+    "embedded": "Actuator saturation in one expression. Also: x.clamp(0, 100)."
+  },
+  {
+    "title": "loop / while / for",
+    "code": "loop { /* super-loop */ }\nlet r = loop { if ok() { break 42; } };\nwhile !ready() {}\nfor i in 0..8 {}      // 0..=7\nfor s in samples {}\n'rows: for y in 0..h { break 'rows; }",
+    "explain": "loop runs forever and can break with a value; ranges a..b exclude b, a..=b include it; labels exit nested loops.",
+    "embedded": "Firmware main: fn main() -> ! { loop { measure; decide; act; } }"
+  },
+  {
+    "title": "Hysteresis / Schmitt trigger",
+    "code": "let on = if t < sp - band / 2.0 { true }\n         else if t > sp + band / 2.0 { false }\n         else { on };",
+    "explain": "Two thresholds + remembered state: no chattering on noisy signals.",
+    "embedded": "Relays, comparators, beat/R-peak detectors, button debouncing."
+  }
+]

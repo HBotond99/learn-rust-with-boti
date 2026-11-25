@@ -1,0 +1,38 @@
+[
+  {
+    "title": "esp-hal one-shot ADC read",
+    "code": "let mut cfg = AdcConfig::new();\nlet mut pin = cfg.enable_pin(p.GPIO2, Attenuation::_11dB);\nlet mut adc1 = Adc::new(p.ADC1, cfg);\nlet raw: u16 = nb::block!(adc1.read_oneshot(&mut pin)).unwrap();",
+    "explain": "12-bit (0–4095). 11 dB attenuation ≈ 0–2.5 V usable range. esp-hal 1.0: needs the `unstable` feature.",
+    "embedded": "Use ADC1 (GPIO0–4). ADC2 (GPIO5) clashes with Wi-Fi and is unreliable on the C3."
+  },
+  {
+    "title": "Calibration by linear interpolation",
+    "code": "for w in table.windows(2) {\n    let ((r0, m0), (r1, m1)) = (w[0], w[1]);\n    if (r0..=r1).contains(&raw) {\n        return m0 + (raw - r0) as u32 * (m1 - m0) / (r1 - r0) as u32;\n    }\n}",
+    "explain": "Piecewise-linear table of measured points; clamp outside the table.",
+    "embedded": "Or use the factory eFuse calibration: enable_pin_with_cal::<_, AdcCalCurve<ADC1>>(…)."
+  },
+  {
+    "title": "LEDC frequency vs. resolution",
+    "code": "// f_pwm = f_clk / (2^bits · div), div >= 1\n// 80 MHz:  20 kHz → 11 bit,  1 kHz → 14 bit (C3 max)\nlet fits = (freq as u64) << bits <= clk as u64;",
+    "explain": "Higher PWM frequency leaves fewer counts per period.",
+    "embedded": "Motors ≥ 20 kHz (inaudible); LEDs 1–5 kHz at 13–14 bits."
+  },
+  {
+    "title": "esp-hal LEDC channel",
+    "code": "let mut ledc = Ledc::new(p.LEDC);\nledc.set_global_slow_clock(LSGlobalClkSource::APBClk);\nlet mut t0 = ledc.timer::<LowSpeed>(timer::Number::Timer0);\nt0.configure(timer::config::Config { duty: timer::config::Duty::Duty11Bit,\n    clock_source: timer::LSClockSource::APBClk, frequency: Rate::from_khz(20) })?;\nlet mut ch = ledc.channel(channel::Number::Channel0, p.GPIO4);\nch.set_duty(35)?;          // %",
+    "explain": "A timer sets frequency + resolution; channels share a timer and set the duty per pin.",
+    "embedded": "set_duty_hw(counts) for finer steps than whole percent."
+  },
+  {
+    "title": "EMA low-pass",
+    "code": "y += alpha * (x - y);\n// fc ≈ alpha / (2π·Ts) for small alpha",
+    "explain": "First-order IIR filter: one state variable, one multiply-add.",
+    "embedded": "Integer version: y += (x - y) >> 3  (alpha = 1/8)."
+  },
+  {
+    "title": "PI with conditional-integration anti-windup",
+    "code": "let e = sp - y;\nlet cand = self.i + e * dt;\nlet u = kp * e + ki * cand;\nif u > max { if e < 0.0 { self.i = cand } max }\nelse if u < min { if e > 0.0 { self.i = cand } min }\nelse { self.i = cand; u }",
+    "explain": "Don't let the integral grow while the actuator is saturated in the same direction.",
+    "embedded": "Motor drive through a logic-level MOSFET or H-bridge, with a flyback diode."
+  }
+]

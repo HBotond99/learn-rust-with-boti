@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Lifetime in a function",
+    "code": "fn longer_payload<'a>(a: &Frame<'a>, b: &Frame<'a>) -> &'a [u8] {\n    if b.payload.len() > a.payload.len() { b.payload } else { a.payload }\n}",
+    "explain": "Declare <'a>, then relate inputs and output. The result is valid as long as the shorter-lived input.",
+    "embedded": ""
+  },
+  {
+    "title": "Elision rules",
+    "code": "fn parse(buf: &[u8]) -> Frame<'_>        // 1 input → output borrows it\nfn get(&self, i: usize) -> &u8            // &self → output borrows self\nfn f(a: &[u8], b: &[u8]) -> &[u8]         // ❌ E0106: which one?",
+    "explain": "One reference input, or &self: no annotation needed. Write '_ to show a borrow is there.",
+    "embedded": ""
+  },
+  {
+    "title": "Struct holding references",
+    "code": "struct Frame<'a> {\n    header: &'a [u8],\n    payload: &'a [u8],\n}\nimpl<'a> Frame<'a> { /* … */ }",
+    "explain": "The struct cannot outlive the buffer it points into.",
+    "embedded": "Zero-copy parsing of a DMA/UART buffer: no allocation, no memcpy."
+  },
+  {
+    "title": "Borrow the buffer, not the reader",
+    "code": "impl<'a> FrameReader<'a> {\n    fn next_frame(&mut self) -> Option<Frame<'a>> { /* … */ }\n    // not Option<Frame<'_>>: that would borrow self\n}",
+    "explain": "Name 'a explicitly when the result should come from the stored reference, not from &mut self.",
+    "embedded": ""
+  },
+  {
+    "title": "'static",
+    "code": "fn describe(&self) -> &'static str { \"bad sync\" }\nstatic LUT: [u8; 4] = [0, 85, 170, 255];",
+    "explain": "Valid for the whole program. String literals and statics are 'static.",
+    "embedded": "'static data stays in flash. DMA buffers handed to hardware are &'static mut [u8]."
+  },
+  {
+    "title": "Pointer check in a test",
+    "code": "assert_eq!(f.payload.as_ptr(), buf[2..].as_ptr());",
+    "explain": "Proves a returned slice is a view into the input, not a copy.",
+    "embedded": ""
+  }
+]

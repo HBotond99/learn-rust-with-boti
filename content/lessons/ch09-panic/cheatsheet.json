@@ -1,0 +1,38 @@
+[
+  {
+    "title": "panic!",
+    "code": "panic!(\"12-bit ADC returned {s}\");\n// also: v[99], unwrap() on None, x / 0, overflow (debug)",
+    "explain": "Stops the thread. On a PC the stack unwinds; with panic = \"abort\" it stops immediately.",
+    "embedded": "Firmware: [profile.*] panic = \"abort\". A panic means a halted or resetting device."
+  },
+  {
+    "title": "unwrap vs expect",
+    "code": "let s = v.get(3).unwrap();\nlet hz = clk.checked_div(div)\n    .expect(\"clock divider must be non-zero\");",
+    "explain": "\"If this fails, it's a bug.\" Prefer expect and phrase the message as the violated assumption.",
+    "embedded": "Every unwrap() on outside data is a remote reset button."
+  },
+  {
+    "title": "assert! for invariants",
+    "code": "assert!(gain.is_finite(), \"gain must be finite, got {gain}\");\nassert_eq!(buf.len(), 64, \"DMA frame size\");\ndebug_assert!(i < N);   // only in debug builds",
+    "explain": "Check a contract at the boundary (constructor), rely on it afterwards.",
+    "embedded": "debug_assert! costs nothing in release builds."
+  },
+  {
+    "title": "panic or Option/Result?",
+    "code": "// programmer error  → panic!/assert!/expect\n// outside input      → Option / Result\nfn checked_dose(w: f32, r: f32, max: f32) -> Option<f32>",
+    "explain": "Bugs panic. Things the world can do wrong (keypad, UART, sensor) return Option/Result.",
+    "embedded": "Patient input must never be able to crash an infusion pump."
+  },
+  {
+    "title": "#[should_panic]",
+    "code": "#[test]\n#[should_panic(expected = \"gain must be finite\")]\nfn nan_gain_panics() {\n    Calibration::new(f32::NAN, 0.0);\n}",
+    "explain": "The test passes only if it panics with a message containing the expected text.",
+    "embedded": "Proves on the PC that your guards really fire."
+  },
+  {
+    "title": "#[panic_handler] (no_std)",
+    "code": "#[panic_handler]\nfn panic(_info: &core::panic::PanicInfo) -> ! {\n    loop {}\n}",
+    "explain": "Exactly one per no_std binary. -> ! means it never returns.",
+    "embedded": "Usually from a crate: panic-halt, panic-reset, panic-probe, esp-backtrace. Pair it with a watchdog."
+  }
+]
