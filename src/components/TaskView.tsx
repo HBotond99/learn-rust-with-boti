@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import Editor, { OnMount } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import { Concept, Task } from "../course";
-import { RunResult, runProgram, runTask } from "../backend";
+import { ProgramEvent, ProgramSession, RunResult, runTask, startProgram } from "../backend";
+import { LspStatus, registerRustLanguageFeatures, rustLsp } from "../lsp";
 import Markdown from "./Markdown";
-import ResultsPanel from "./ResultsPanel";
+import ResultsPanel, { ConsoleState } from "./ResultsPanel";
 
 interface Props {
   conceptId: string;
@@ -23,6 +24,8 @@ export default function TaskView({ conceptId, task, code, onCode, done, onPassed
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"test" | "run">("test");
   const [needsMain, setNeedsMain] = useState(false);
+  const [cons, setCons] = useState<ConsoleState | null>(null);
+  const sessionRef = useRef<ProgramSession | null>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const codeRef = useRef(code);
   codeRef.current = code;
@@ -41,14 +44,34 @@ export default function TaskView({ conceptId, task, code, onCode, done, onPassed
     }
     setNeedsMain(false);
     setRunning(true);
+    sessionRef.current = null;
+    setCons({ chunks: [], running: true, exitCode: null, killed: false });
+    const onEvent = (e: ProgramEvent) =>
+      setCons((c) => {
+        if (!c) return c;
+        if (e.kind === "exit") return { ...c, running: false, exitCode: e.exit_code, killed: e.killed };
+        return { ...c, chunks: appendChunk(c.chunks, e.stream, e.text) };
+      });
     try {
-      setResult(await runProgram(conceptId, codeRef.current));
+      const { result, session } = await startProgram(conceptId, codeRef.current, onEvent);
+      setResult(result);
+      sessionRef.current = session;
+      if (!session) setCons(null);
     } catch (e) {
       setError(String(e));
+      setCons(null);
     } finally {
       setRunning(false);
     }
   };
+
+  const sendInput = (text: string) => {
+    setCons((c) => (c ? { ...c, chunks: appendChunk(c.chunks, "stdin", text + "\n") } : c));
+    sessionRef.current?.input(text + "\n").catch(() => {});
+  };
+
+  // leaving the task stops a program that is still waiting for input
+  useEffect(() => () => void sessionRef.current?.stop().catch(() => {}), []);
 
   const addMain = () => {
     const ed = editorRef.current;
@@ -104,6 +127,11 @@ export default function TaskView({ conceptId, task, code, onCode, done, onPassed
 
   const onMount: OnMount = (editor, m) => {
     editorRef.current = editor;
+    registerRustLanguageFeatures();
+    const model = editor.getModel();
+    if (model) rustLsp.attach(model);
+    editor.onDidDispose(() => model && rustLsp.detach(model));
+    void rustLsp.start();
     editor.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.Enter, () => runRef.current());
     editor.addCommand(m.KeyCode.F5, () => runProgRef.current());
   };
@@ -140,6 +168,7 @@ export default function TaskView({ conceptId, task, code, onCode, done, onPassed
           </button>
           <span className="muted kbd">Ctrl + Enter</span>
           <div className="spacer" />
+          <AutocompleteChip />
           {done && <span className="pill good">✓ solved</span>}
           <button onClick={reset}>Reset code</button>
         </div>
@@ -160,12 +189,24 @@ export default function TaskView({ conceptId, task, code, onCode, done, onPassed
               automaticLayout: true,
               renderWhitespace: "selection",
               padding: { top: 10 },
+              fixedOverflowWidgets: true, // suggestion/hover popups may extend past the editor
+              quickSuggestions: { other: true, comments: false, strings: false },
+              suggestOnTriggerCharacters: true,
+              acceptSuggestionOnEnter: "smart",
+              tabCompletion: "on",
+              snippetSuggestions: "inline",
+              parameterHints: { enabled: true },
+              suggest: { showStatusBar: true, preview: true },
             }}
           />
         </div>
         <ResultsPanel
           running={running}
           mode={mode}
+          cons={cons}
+          onInput={sendInput}
+          onEof={() => sessionRef.current?.eof().catch(() => {})}
+          onStop={() => sessionRef.current?.stop().catch(() => {})}
           needsMain={needsMain}
           onAddMain={addMain}
           result={result}
@@ -186,3 +227,43 @@ fn main() {
     println!("Hello from Boti!");
 }
 `;
+
+function appendChunk(chunks: ConsoleState["chunks"], stream: ConsoleState["chunks"][number]["stream"], text: string) {
+  const last = chunks[chunks.length - 1];
+  if (last && last.stream === stream) return [...chunks.slice(0, -1), { stream, text: last.text + text }];
+  return [...chunks, { stream, text }];
+}
+
+const CHIP: Record<LspStatus, [string, string]> = {
+  off: ["", ""],
+  starting: ["⏳ autocomplete starting", "Starting rust-analyzer…"],
+  indexing: ["⏳ autocomplete loading", "rust-analyzer is reading the standard library. Smart suggestions appear in a few seconds."],
+  ready: ["🧠 smart autocomplete", "rust-analyzer is running: type-aware suggestions (Ctrl + Space), hover docs, parameter hints and live errors."],
+  missing: ["⚠ basic autocomplete", ""],
+  installing: ["⏳ installing rust-analyzer…", "rustup is downloading rust-analyzer and the std sources (about 1–2 minutes)."],
+  error: ["⚠ basic autocomplete", ""],
+};
+
+/** Shows whether smart (rust-analyzer) autocomplete is on; offers to install it when missing. */
+function AutocompleteChip() {
+  const [, force] = useState(0);
+  useEffect(() => rustLsp.subscribe(() => force((n) => n + 1)), []);
+  const st = rustLsp.status;
+  const [label, title] = CHIP[st];
+  if (!label) return null;
+  if (st === "missing")
+    return (
+      <button
+        className="ac-chip warn"
+        title="Smart autocomplete needs rust-analyzer. Click to install it with rustup (official Rust tool, about 1–2 minutes)."
+        onClick={() => rustLsp.install()}
+      >
+        ⚠ basic autocomplete · install smart
+      </button>
+    );
+  return (
+    <span className={`ac-chip ${st === "ready" ? "good" : st === "error" ? "warn" : ""}`} title={title || rustLsp.detail}>
+      {label}
+    </span>
+  );
+}

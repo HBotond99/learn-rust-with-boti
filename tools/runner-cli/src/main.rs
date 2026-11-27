@@ -1,5 +1,6 @@
 //! `boti-runner <data_dir>` reads `{"task_id","lib_rs","tests_rs"}` JSON on stdin, runs the tests
-//! and prints a RunResult as JSON. With `"mode":"run"` it builds lib_rs as a program and runs it. `boti-runner --version` prints the toolchain version.
+//! and prints a RunResult as JSON. With `"mode":"run"` it builds lib_rs as a program and runs it; `"mode":"build"` only builds it
+//! and returns the program path in `exe`. `boti-runner --version` prints the toolchain version.
 //! Same code path as the desktop app: the runner module is shared, not copied.
 
 #[path = "../../../src-tauri/src/runner.rs"]
@@ -31,6 +32,8 @@ fn main() {
             let data = std::path::Path::new(&arg);
             if r.mode == "run" {
                 runner::run_program(data, &r.task_id, &r.lib_rs)
+            } else if r.mode == "build" {
+                runner::build_program(data, &r.task_id, &r.lib_rs) // dev server starts `exe` itself
             } else {
                 runner::run_task(data, &r.task_id, &r.lib_rs, &r.tests_rs)
             }

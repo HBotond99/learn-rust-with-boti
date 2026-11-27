@@ -54,6 +54,12 @@ pub struct RunResult {
     pub duration_ms: u128,
     /// Set for "▶ Run" (program mode) instead of test mode.
     pub program: Option<ProgramOutput>,
+    /// Interactive "▶ Run" in the desktop app / dev server: id of the started program session.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<u64>,
+    /// Path of the built program (dev-server build mode only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exe: Option<String>,
 }
 
 #[derive(Serialize, Default)]
@@ -65,16 +71,16 @@ pub struct ProgramOutput {
     pub timed_out: bool,
 }
 
-struct Finished {
-    stdout: String,
-    stderr: String,
-    exit_code: Option<i32>,
-    timed_out: bool,
+pub struct Finished {
+    pub stdout: String,
+    pub stderr: String,
+    pub exit_code: Option<i32>,
+    pub timed_out: bool,
 }
 
 /// Run a command to completion (or kill it after `timeout`), draining both pipes on threads
 /// so a chatty process can't dead-lock on a full pipe.
-fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Result<Finished, String> {
+pub fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Result<Finished, String> {
     let started = Instant::now();
     let mut child = cmd
         .stdin(Stdio::null())
@@ -129,8 +135,36 @@ fn truncate(mut s: String) -> String {
     s
 }
 
-/// "▶ Run": build the learner's code as a binary (src/main.rs) and run it, capturing its output.
+/// "▶ Run" (non-interactive, used by the CLI): build the program and run it with no stdin.
 pub fn run_program(data: &Path, task_id: &str, code: &str) -> Result<RunResult, String> {
+    let started = Instant::now();
+    let mut result = build_program(data, task_id, code)?;
+    if let Some(exe) = result.exe.take() {
+        let p = run_with_timeout(program_command(&exe), PROGRAM_TIMEOUT)?;
+        result.program = Some(ProgramOutput {
+            stdout: truncate(p.stdout),
+            stderr: truncate(p.stderr),
+            exit_code: p.exit_code,
+            timed_out: p.timed_out,
+        });
+    }
+    result.duration_ms = started.elapsed().as_millis();
+    Ok(result)
+}
+
+/// The command that starts a built learner program (no console window on Windows).
+pub fn program_command(exe: &str) -> Command {
+    let mut cmd = Command::new(exe);
+    hide_window(&mut cmd);
+    if let Some(dir) = Path::new(exe).parent() {
+        cmd.current_dir(dir);
+    }
+    cmd.env("RUST_BACKTRACE", "0");
+    cmd
+}
+
+/// Build the learner's code as a binary (src/main.rs). On success `exe` holds the program's path.
+pub fn build_program(data: &Path, task_id: &str, code: &str) -> Result<RunResult, String> {
     let started = Instant::now();
     let id = safe_id(task_id);
     let proj = data.join("run").join(&id);
@@ -168,23 +202,7 @@ edition = \"2024\"
         .find_map(|v| v["executable"].as_str().map(str::to_string));
 
     if result.compiled && !b.timed_out {
-        if let Some(exe) = exe {
-            #[allow(unused_mut)]
-            let mut cmd = Command::new(exe);
-            #[cfg(windows)]
-            {
-                use std::os::windows::process::CommandExt;
-                cmd.creation_flags(0x0800_0000);
-            }
-            cmd.current_dir(&proj).env("RUST_BACKTRACE", "0");
-            let p = run_with_timeout(cmd, PROGRAM_TIMEOUT)?;
-            result.program = Some(ProgramOutput {
-                stdout: truncate(p.stdout),
-                stderr: truncate(p.stderr),
-                exit_code: p.exit_code,
-                timed_out: p.timed_out,
-            });
-        }
+        result.exe = exe;
     }
     result.duration_ms = started.elapsed().as_millis();
     Ok(result)
@@ -192,7 +210,7 @@ edition = \"2024\"
 
 /// `cargo`/`rustc` from PATH, or from rustup's default `~/.cargo/bin` when PATH doesn't have it yet
 /// (rustup only updates PATH for programs started *after* the install).
-fn tool(name: &str) -> std::path::PathBuf {
+pub fn tool(name: &str) -> std::path::PathBuf {
     let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
     let on_path = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).any(|d| d.join(&exe).is_file()))
@@ -207,6 +225,30 @@ fn tool(name: &str) -> std::path::PathBuf {
         }
     }
     exe.into()
+}
+
+/// No console window flashing up for child processes on Windows.
+pub fn hide_window(_cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        _cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+}
+
+/// A rustup tool (`cargo`, `rust-analyzer`, `rustup`) with `~/.cargo/bin` first on the child's PATH.
+#[allow(dead_code)] // used by the desktop app, not by the CLI
+pub fn tool_command(name: &str) -> Command {
+    let mut cmd = Command::new(tool(name));
+    if let Some(dir) = tool(name).parent().filter(|d| !d.as_os_str().is_empty()) {
+        let mut paths: Vec<_> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+        paths.insert(0, dir.to_path_buf());
+        if let Ok(joined) = std::env::join_paths(paths) {
+            cmd.env("PATH", joined);
+        }
+    }
+    hide_window(&mut cmd);
+    cmd
 }
 
 fn cargo_command() -> Command {

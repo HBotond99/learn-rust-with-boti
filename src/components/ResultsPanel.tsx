@@ -1,11 +1,24 @@
+import { useEffect, useRef, useState } from "react";
 import { Concept } from "../course";
 import { Diagnostic, RunResult } from "../backend";
 import Plot from "../visuals/Plot";
 import ImageGrid from "../visuals/ImageGrid";
 
+/** What the interactive ▶ Run console shows. */
+export interface ConsoleState {
+  chunks: { stream: "stdout" | "stderr" | "stdin" | "info"; text: string }[];
+  running: boolean;
+  exitCode: number | null;
+  killed: boolean;
+}
+
 interface Props {
   running: boolean;
   mode: "test" | "run";
+  cons: ConsoleState | null;
+  onInput: (line: string) => void;
+  onEof: () => void;
+  onStop: () => void;
   needsMain: boolean;
   onAddMain: () => void;
   result: RunResult | null;
@@ -29,7 +42,102 @@ function Diag({ d, onJump }: { d: Diagnostic; onJump: (line: number, col: number
   );
 }
 
-export default function ResultsPanel({ running, mode, needsMain, onAddMain, result, error, onJump, next, onNext }: Props) {
+/** A terminal for the running program: its output, plus a line to type its input. */
+function Console({ cons, onInput, onEof }: { cons: ConsoleState; onInput: (line: string) => void; onEof: () => void }) {
+  const [line, setLine] = useState("");
+  const [history, setHistory] = useState<string[]>([]);
+  const [hIdx, setHIdx] = useState(-1);
+  const outRef = useRef<HTMLDivElement>(null);
+  const inRef = useRef<HTMLInputElement>(null);
+
+  // keep the newest output in view; focus the input as soon as the program starts
+  useEffect(() => {
+    const el = outRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [cons.chunks]);
+  useEffect(() => {
+    if (cons.running) inRef.current?.focus({ preventScroll: true });
+  }, [cons.running]);
+
+  const submit = () => {
+    onInput(line);
+    if (line.trim()) setHistory((h) => [line, ...h.filter((x) => x !== line)].slice(0, 50));
+    setHIdx(-1);
+    setLine("");
+  };
+  const empty = cons.chunks.length === 0;
+
+  return (
+    <div className="console" onClick={() => cons.running && window.getSelection()?.isCollapsed && inRef.current?.focus()}>
+      <div className="console-title">Output</div>
+      <div className="console-body" ref={outRef}>
+        {empty ? (
+          <pre className="console-out muted">
+            {cons.running ? "(waiting for output…)" : '(nothing printed — use println!("{}", value) to see values)'}
+          </pre>
+        ) : (
+          <pre className="console-out">
+            {cons.chunks.map((c, i) => (
+              <span key={i} className={`cs-${c.stream}`}>
+                {c.text}
+              </span>
+            ))}
+          </pre>
+        )}
+      </div>
+      {cons.running && (
+        <div className="console-input">
+          <span className="prompt">›</span>
+          <input
+            ref={inRef}
+            value={line}
+            placeholder="Type input for your program and press Enter"
+            spellCheck={false}
+            onChange={(e) => setLine(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                submit();
+              } else if (e.key === "ArrowUp" && history.length) {
+                e.preventDefault();
+                const i = Math.min(hIdx + 1, history.length - 1);
+                setHIdx(i);
+                setLine(history[i]);
+              } else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                const i = hIdx - 1;
+                setHIdx(Math.max(i, -1));
+                setLine(i >= 0 ? history[i] : "");
+              } else if ((e.key === "d" || e.key === "z") && e.ctrlKey) {
+                e.preventDefault();
+                onEof();
+              }
+            }}
+          />
+          <button className="small" onClick={onEof} title="Close the input (Ctrl + D): the program's next read gets end-of-input">
+            End input
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ResultsPanel({
+  running,
+  mode,
+  cons,
+  onInput,
+  onEof,
+  onStop,
+  needsMain,
+  onAddMain,
+  result,
+  error,
+  onJump,
+  next,
+  onNext,
+}: Props) {
   if (needsMain)
     return (
       <div className="results">
@@ -89,7 +197,7 @@ export default function ResultsPanel({ running, mode, needsMain, onAddMain, resu
   );
 
   if (mode === "run") {
-    const p = result.program;
+    const panicked = !!cons?.chunks.some((c) => c.stream === "stderr" && c.text.includes("panicked"));
     return (
       <div className={`results ${running ? "stale" : ""}`}>
         <div className="results-head">
@@ -97,33 +205,29 @@ export default function ResultsPanel({ running, mode, needsMain, onAddMain, resu
             <span className="pill bad">⏱ compiling timed out</span>
           ) : !result.compiled ? (
             <span className="pill bad">✗ does not compile — {errors.length} error{errors.length === 1 ? "" : "s"}</span>
-          ) : !p ? (
+          ) : !cons ? (
             <span className="pill bad">✗ no program was built</span>
-          ) : p.timed_out ? (
-            <span className="pill bad">⏱ stopped after 10 s — is there an endless loop?</span>
-          ) : p.exit_code === 0 ? (
+          ) : cons.running ? (
+            <span className="pill run">● running — type input below the output</span>
+          ) : cons.killed ? (
+            <span className="pill warn">■ stopped</span>
+          ) : cons.exitCode === 0 ? (
             <span className="pill good">▶ finished (exit code 0)</span>
           ) : (
             <span className="pill bad">
-              ✗ {p.stderr.includes("panicked") ? "panicked" : "failed"} (exit code {p.exit_code ?? "?"})
+              ✗ {panicked ? "panicked" : "failed"} (exit code {cons.exitCode ?? "?"})
             </span>
           )}
-          <span className="muted">{(result.duration_ms / 1000).toFixed(1)} s</span>
+          <span className="muted">compiled in {(result.duration_ms / 1000).toFixed(1)} s</span>
+          <div className="spacer" />
+          {cons?.running && (
+            <button className="small" onClick={onStop} title="Stop the program">
+              ■ Stop
+            </button>
+          )}
         </div>
         {diagList}
-        {p && (
-          <div className="console">
-            <div className="console-title">Output</div>
-            {p.stdout || p.stderr ? (
-              <>
-                {p.stdout && <pre className="console-out">{p.stdout}</pre>}
-                {p.stderr && <pre className="console-err">{p.stderr}</pre>}
-              </>
-            ) : (
-              <pre className="console-out muted">{"(nothing printed — use println!(\"{}\", value) to see values)"}</pre>
-            )}
-          </div>
-        )}
+        {cons && <Console cons={cons} onInput={onInput} onEof={onEof} />}
         {!result.compiled && result.diagnostics.length === 0 && result.log && <pre className="diag error">{result.log.slice(-4000)}</pre>}
       </div>
     );

@@ -30,6 +30,14 @@ export default function SlideView({ slides, index, onIndex, finishLabel, onFinis
     <div className="slides">
       <div className="slide" key={index}>
         <Markdown text={slides[index] ?? ""} />
+        {last && (
+          // the end of the lesson: one clear next step, centred under the recap
+          <div className="slide-finish">
+            <button className="primary big" onClick={onFinish} autoFocus>
+              {finishLabel}
+            </button>
+          </div>
+        )}
       </div>
       <div className="slide-nav">
         <button disabled={index === 0} onClick={() => onIndex(index - 1)}>
@@ -49,9 +57,7 @@ export default function SlideView({ slides, index, onIndex, finishLabel, onFinis
           </span>
         </div>
         {last ? (
-          <button className="primary" onClick={onFinish}>
-            {finishLabel}
-          </button>
+          <span className="nav-placeholder" aria-hidden />
         ) : (
           <button className="primary" onClick={() => onIndex(index + 1)}>
             Next ▶

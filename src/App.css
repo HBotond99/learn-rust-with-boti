@@ -352,3 +352,32 @@ figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
 }
 .rust-missing ol { margin: 6px 0 10px; padding-left: 22px; }
 .rust-missing a { color: var(--accent-2); }
+
+/* end of a lesson: the next step sits centred under the recap */
+.slide-finish { display: flex; justify-content: center; margin: 34px auto 18px; max-width: 900px; animation: finishIn .35s ease-out; }
+button.big { font-size: 17px; padding: 12px 34px; border-radius: 10px; box-shadow: 0 6px 22px rgba(255, 140, 82, .25); }
+button.big:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 26px rgba(255, 140, 82, .35); }
+@keyframes finishIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.nav-placeholder { width: 90px; }
+
+/* interactive console */
+.console-body { max-height: 320px; overflow-y: auto; }
+.console-out .cs-stderr { color: var(--bad); }
+.console-out .cs-stdin { color: var(--accent-2); }
+.console-out .cs-info { color: var(--warn); }
+.console-input { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--line); background: var(--panel); }
+.console-input .prompt { color: var(--accent); font-family: 'JetBrains Mono', Consolas, monospace; }
+.console-input input {
+  flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text);
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; font-size: 13px; padding: 4px 0;
+}
+.console-input input::placeholder { color: var(--muted); }
+button.small { font-size: 12px; padding: 3px 10px; }
+.pill.run { color: var(--accent-2); border-color: #7a4a30; background: var(--accent-soft); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .65; } }
+
+/* autocomplete status chip in the task toolbar */
+.ac-chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--panel-2); white-space: nowrap; }
+.ac-chip.good { color: var(--good); border-color: #2f6b4a; }
+.ac-chip.warn { color: var(--warn); border-color: #6b5a2a; }
+button.ac-chip { cursor: pointer; }

@@ -5,6 +5,7 @@
 //! * compile + test a task: write the learner's code into a throw-away cargo project,
 //!   run `cargo test`, and turn the output into structured results for the UI.
 
+mod interactive;
 mod runner;
 
 use std::fs;
@@ -62,17 +63,92 @@ async fn run_program(app: tauri::AppHandle, task_id: String, code: String) -> Re
         .map_err(|e| e.to_string())?
 }
 
+/// Interactive "▶ Run": build, then start the program. Output arrives as `program-output` /
+/// `program-exit` events; `run_id` in the result says which run they belong to.
+#[tauri::command]
+async fn start_program(
+    app: tauri::AppHandle,
+    programs: tauri::State<'_, interactive::Programs>,
+    task_id: String,
+    code: String,
+) -> Result<runner::RunResult, String> {
+    programs.stop(); // the old .exe must not be running while cargo replaces it
+    let dir = data_dir(&app)?;
+    let mut result = tauri::async_runtime::spawn_blocking(move || runner::build_program(&dir, &task_id, &code))
+        .await
+        .map_err(|e| e.to_string())??;
+    if let Some(exe) = result.exe.take() {
+        result.run_id = Some(programs.start(app, runner::program_command(&exe))?);
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+fn program_input(programs: tauri::State<'_, interactive::Programs>, id: u64, text: String) -> Result<(), String> {
+    programs.input(id, &text)
+}
+
+#[tauri::command]
+fn program_eof(programs: tauri::State<'_, interactive::Programs>, id: u64) {
+    programs.close_input(id)
+}
+
+#[tauri::command]
+fn program_stop(programs: tauri::State<'_, interactive::Programs>) {
+    programs.stop()
+}
+
+/// Start rust-analyzer for editor autocomplete. Err starting with "missing:" = not installed.
+#[tauri::command]
+async fn lsp_start(app: tauri::AppHandle, lsp: tauri::State<'_, interactive::Lsp>) -> Result<String, String> {
+    let root = data_dir(&app)?.join("lsp");
+    let lsp = lsp.inner();
+    // the availability check runs a process: keep it off the UI thread
+    let ok = tauri::async_runtime::spawn_blocking(interactive::analyzer_available).await.map_err(|e| e.to_string())?;
+    if !ok {
+        return Err("missing: rust-analyzer is not installed".into());
+    }
+    lsp.start(app, &root)
+}
+
+#[tauri::command]
+fn lsp_send(lsp: tauri::State<'_, interactive::Lsp>, msg: String) -> Result<(), String> {
+    lsp.send(&msg)
+}
+
+#[tauri::command]
+async fn lsp_install() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(interactive::install_analyzer).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(interactive::Programs::default())
+        .manage(interactive::Lsp::default())
         .invoke_handler(tauri::generate_handler![
             load_state,
             save_state,
             toolchain_version,
             run_task,
-            run_program
+            run_program,
+            start_program,
+            program_input,
+            program_eof,
+            program_stop,
+            lsp_start,
+            lsp_send,
+            lsp_install
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            // don't leave the learner's program or rust-analyzer running after the window closes
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app.state::<interactive::Programs>().stop();
+                app.state::<interactive::Lsp>().stop();
+            }
+        });
 }
