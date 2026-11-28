@@ -71,6 +71,7 @@ async fn start_program(
     programs: tauri::State<'_, interactive::Programs>,
     task_id: String,
     code: String,
+    sliders: Option<std::collections::HashMap<String, f64>>,
 ) -> Result<runner::RunResult, String> {
     programs.stop(); // the old .exe must not be running while cargo replaces it
     let dir = data_dir(&app)?;
@@ -78,7 +79,12 @@ async fn start_program(
         .await
         .map_err(|e| e.to_string())??;
     if let Some(exe) = result.exe.take() {
-        result.run_id = Some(programs.start(app, runner::program_command(&exe))?);
+        let mut cmd = runner::program_command(&exe);
+        // slider positions from the Run panel, read by boti::slider() in the learner's program
+        for (name, value) in sliders.unwrap_or_default() {
+            cmd.env(runner::slider_env_key(&name), value.to_string());
+        }
+        result.run_id = Some(programs.start(app, cmd)?);
     }
     Ok(result)
 }

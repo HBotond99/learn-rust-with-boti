@@ -163,6 +163,21 @@ pub fn program_command(exe: &str) -> Command {
     cmd
 }
 
+/// The `boti` module (charts and sliders for ▶ Run), appended after the learner's code so their
+/// line numbers stay the same. Added for Check too: a main() that draws charts must still compile there.
+pub const PRELUDE: &str = include_str!("boti_prelude.rs");
+
+/// The environment variable boti::slider(name, …) reads (same rule as `env_key` in boti_prelude.rs).
+#[allow(dead_code)] // used by the desktop app, not by runner-cli
+pub fn slider_env_key(name: &str) -> String {
+    let id: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_uppercase() } else { '_' }).collect();
+    format!("BOTI_SLIDER_{id}")
+}
+
+pub fn with_prelude(code: &str) -> String {
+    format!("{}\n{}", code.trim_end(), PRELUDE)
+}
+
 /// Build the learner's code as a binary (src/main.rs). On success `exe` holds the program's path.
 pub fn build_program(data: &Path, task_id: &str, code: &str) -> Result<RunResult, String> {
     let started = Instant::now();
@@ -180,7 +195,7 @@ edition = \"2024\"
 ",
     )
     .map_err(|e| e.to_string())?;
-    fs::write(proj.join("src").join("main.rs"), code).map_err(|e| e.to_string())?;
+    fs::write(proj.join("src").join("main.rs"), with_prelude(code)).map_err(|e| e.to_string())?;
 
     let mut build = cargo_command();
     build
@@ -307,7 +322,7 @@ pub fn run_task(data: &Path, task_id: &str, lib_rs: &str, tests_rs: &str) -> Res
         "[package]\nname = \"task\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\n",
     )
     .map_err(|e| e.to_string())?;
-    fs::write(proj.join("src").join("lib.rs"), lib_rs).map_err(|e| e.to_string())?;
+    fs::write(proj.join("src").join("lib.rs"), with_prelude(lib_rs)).map_err(|e| e.to_string())?;
     fs::write(proj.join("tests").join("check.rs"), tests_rs).map_err(|e| e.to_string())?;
 
     let mut cmd = cargo_command();

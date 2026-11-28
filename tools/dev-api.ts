@@ -43,9 +43,14 @@ function stopProgram() {
     prog.child.kill();
   }
 }
-function startProgram(exe) {
+// same rule as slider_env_key() in runner.rs / env_key() in boti_prelude.rs
+const sliderKey = (name) => "BOTI_SLIDER_" + name.replace(/[^A-Za-z0-9]/g, "_").toUpperCase();
+
+function startProgram(exe, sliders = {}) {
   const id = ++progId;
-  const child = spawn(exe, [], { cwd: path.dirname(exe), windowsHide: true, env: { ...process.env, RUST_BACKTRACE: "0" } });
+  const env = { ...process.env, RUST_BACKTRACE: "0" };
+  for (const [name, value] of Object.entries(sliders)) env[sliderKey(name)] = String(value);
+  const child = spawn(exe, [], { cwd: path.dirname(exe), windowsHide: true, env });
   const p = { id, child, events: [], exited: false, exit_code: null, killed: false, total: 0 };
   const push = (stream) => (d) => {
     p.events.push({ stream, text: d.toString("utf8") });
@@ -135,10 +140,12 @@ export default function devApi(): Plugin {
           } else if (req.url === "/api/program/start" && req.method === "POST") {
             stopProgram();
             const reqBody = JSON.parse(await body(req));
+            const sliders = reqBody.sliders ?? {};
+            delete reqBody.sliders;
             reqBody.mode = "build";
             const out = JSON.parse(await runner([dataDir], JSON.stringify(reqBody)));
             if (out.exe) {
-              out.run_id = startProgram(out.exe);
+              out.run_id = startProgram(out.exe, sliders);
               delete out.exe;
             }
             send(out.error && out.compiled === undefined ? 500 : 200, JSON.stringify(out));

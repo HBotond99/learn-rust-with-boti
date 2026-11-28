@@ -12,3 +12,6 @@ src-tauri/gen/schemas
 tools/runner-cli/target
 *.tsbuildinfo
 release/
+
+# local review documents (contain all solutions)
+review/

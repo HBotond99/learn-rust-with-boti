@@ -13,6 +13,7 @@ export default function Plot({
   yLabel,
   series,
   hlines = [],
+  xRange,
   height = 240,
 }: {
   title?: string;
@@ -20,6 +21,8 @@ export default function Plot({
   yLabel?: string;
   series: Series[];
   hlines?: { y: number; label?: string }[];
+  /** x value of the first and last point: shows numbers under the x axis */
+  xRange?: [number, number];
   height?: number;
 }) {
   const W = 640, H = height, L = 48, R = 12, T = 12, B = 30;
@@ -69,6 +72,16 @@ export default function Plot({
             </g>
           );
         })}
+        {xRange &&
+          Array.from({ length: 5 }, (_, k) => {
+            const v = xRange[0] + ((xRange[1] - xRange[0]) * k) / 4;
+            const px = L + (k / 4) * (W - L - R);
+            return (
+              <text key={`x${k}`} x={px} y={H - B + 13} className={`tick ${k === 0 ? "" : k === 4 ? "r" : "c"}`}>
+                {Math.abs(v) >= 100 || Number.isInteger(v) ? v.toFixed(0) : v.toFixed(2)}
+              </text>
+            );
+          })}
         <line x1={L} x2={L} y1={T} y2={H - B} className="axis" />
         <line x1={L} x2={W - R} y1={H - B} y2={H - B} className="axis" />
         {hlines.map((h, k) => (
@@ -81,7 +94,7 @@ export default function Plot({
           <path key={s.name} d={path(s)} fill="none" stroke={COLORS[k % COLORS.length]} strokeWidth={1.8} />
         ))}
         {xLabel && <text x={(L + W) / 2} y={H - 6} className="tick c">{xLabel}</text>}
-        {yLabel && <text x={12} y={T + 8} className="tick">{yLabel}</text>}
+        {yLabel && <text x={L + 6} y={T + 10} className="tick">{yLabel}</text>}
       </svg>
       <div className="legend-row">
         {series.map((s, k) => (

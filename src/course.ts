@@ -6,6 +6,7 @@
 //   task.md          the programming task description        (optional)
 //   starter.rs       code the learner starts from             (optional)
 //   check.rs         hidden integration tests run by cargo    (optional)
+//   demo.rs          example fn main() calling the task's functions, for ▶ Run (optional)
 
 import courseJson from "../content/course.json";
 
@@ -20,6 +21,8 @@ export interface Task {
   description: string;
   starter: string;
   check: string;
+  /** example `fn main()` that calls the task's functions (demo.rs); "Add a main()" inserts it */
+  demo?: string;
 }
 
 export interface Concept {
@@ -71,6 +74,7 @@ export const chapters: Chapter[] = courseJson.chapters.map((ch) => ({
     const taskMd = lessonFile(c.id, "task.md");
     const starter = lessonFile(c.id, "starter.rs");
     const check = lessonFile(c.id, "check.rs");
+    const demo = lessonFile(c.id, "demo.rs");
     let cheats: CheatEntry[] = [];
     if (cheatJson) {
       try {
@@ -89,7 +93,7 @@ export const chapters: Chapter[] = courseJson.chapters.map((ch) => ({
       cheats,
       task:
         taskMd && starter && check
-          ? { description: taskMd, starter: starter.replace(/\r\n/g, "\n"), check }
+          ? { description: taskMd, starter: starter.replace(/\r\n/g, "\n"), check, demo: demo?.replace(/\r\n/g, "\n") }
           : undefined,
     };
   }),

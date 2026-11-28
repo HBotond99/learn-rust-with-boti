@@ -1,12 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Concept } from "../course";
-import { Diagnostic, RunResult } from "../backend";
+import { Diagnostic, RunResult, VizData } from "../backend";
 import Plot from "../visuals/Plot";
 import ImageGrid from "../visuals/ImageGrid";
 
 /** What the interactive ▶ Run console shows. */
+export interface SliderDef {
+  name: string;
+  min: number;
+  max: number;
+  default: number;
+  value: number;
+}
+
 export interface ConsoleState {
   chunks: { stream: "stdout" | "stderr" | "stdin" | "info"; text: string }[];
+  /** charts the program drew with boti::chart(…).show() */
+  visuals: VizData[];
+  /** sliders the program asked for with boti::slider(…) */
+  sliders: SliderDef[];
   running: boolean;
   exitCode: number | null;
   killed: boolean;
@@ -19,11 +31,20 @@ interface Props {
   onInput: (line: string) => void;
   onEof: () => void;
   onStop: () => void;
+  /** a slider moved: run the program again with this value */
+  onSlider: (name: string, value: number) => void;
+  onSlidersReset: () => void;
+  /** true while a slider-started rerun compiles: keep showing the last output without dimming it */
+  live: boolean;
   needsMain: boolean;
   onAddMain: () => void;
+  /** set when main() is still the "Hello from Boti!" stub and the lesson has an example main() */
+  onExampleMain?: () => void;
   result: RunResult | null;
   error: string | null;
   onJump: (line: number, col: number) => void;
+  /** the learner's code, to name the function a panic happened in */
+  code: string;
   next?: Concept;
   onNext: (id: string) => void;
 }
@@ -39,6 +60,106 @@ function Diag({ d, onJump }: { d: Diagnostic; onJump: (line: number, col: number
     >
       {d.rendered || d.message}
     </pre>
+  );
+}
+
+/** Where a panic happened in the learner's code, and which function that is. */
+function findPanic(cons: ConsoleState, code: string) {
+  const err = cons.chunks.filter((c) => c.stream === "stderr").map((c) => c.text).join("");
+  const m = /panicked at src[\\/]main\.rs:(\d+):(\d+):\r?\n([^\r\n]*)/.exec(err);
+  if (!m) return null;
+  const line = Number(m[1]);
+  const lines = code.split("\n");
+  if (line > lines.length) return null; // inside code the app added
+  // walk up to the enclosing `fn name`, and to an `impl Type` around it (for `Type::name`)
+  let fnName = "";
+  let k = line - 1;
+  for (; k >= 0; k--) {
+    const f = /\bfn\s+([A-Za-z_]\w*)/.exec(lines[k]);
+    if (f) {
+      fnName = f[1];
+      break;
+    }
+  }
+  if (fnName && /^\s/.test(lines[k] ?? "")) {
+    for (let j = k - 1; j >= 0; j--) {
+      if (/^\}/.test(lines[j])) break; // left the block: not a method
+      const im = /^impl\b(?:<[^>]*>)?\s+(?:[\w:<>, ]+\s+for\s+)?([A-Za-z_]\w*)/.exec(lines[j]);
+      if (im) {
+        fnName = `${im[1]}::${fnName}`;
+        break;
+      }
+    }
+  }
+  return { line, col: Number(m[2]), message: m[3], fnName, todo: m[3].startsWith("not yet implemented") };
+}
+
+/** Explains a panic in plain words, with a button to jump to the line. */
+function PanicHelp({ cons, code, onJump }: { cons: ConsoleState; code: string; onJump: (line: number, col: number) => void }) {
+  const p = findPanic(cons, code);
+  if (!p) return null;
+  const name = p.fnName ? <code>{p.fnName}</code> : "a function";
+  return (
+    <div className={`panic-help ${p.todo ? "todo" : ""}`}>
+      {p.todo ? (
+        <span>
+          ✏️ Next step: write {name}. The program got as far as line {p.line}, where it still says{" "}
+          <code>todo!()</code>, and stopped there. Everything before it ran. That isn't an error in your code.
+        </span>
+      ) : (
+        <span>
+          💥 Your program panicked in {name} at line {p.line}: <b>{p.message}</b>
+        </span>
+      )}
+      <button className="small" onClick={() => onJump(p.line, p.col)}>
+        Go to line {p.line}
+      </button>
+    </div>
+  );
+}
+
+const fmt = (v: number, step: number) => v.toFixed(Math.max(0, Math.min(6, -Math.floor(Math.log10(step)))));
+
+/** The sliders a program declared with boti::slider(); moving one runs the program again. */
+function Sliders({ sliders, onSlider, onReset }: { sliders: SliderDef[]; onSlider: (name: string, v: number) => void; onReset: () => void }) {
+  const [drag, setDrag] = useState<Record<string, number>>({});
+  if (sliders.length === 0) return null;
+  const changed = sliders.some((s) => s.value !== s.default);
+  return (
+    <div className="sliders">
+      <div className="sliders-head">
+        <span>Try other values — the program runs again when you move a slider</span>
+        {changed && (
+          <button className="link-btn" onClick={onReset}>
+            reset all
+          </button>
+        )}
+      </div>
+      {sliders.map((s) => {
+        const step = (s.max - s.min) / 200 || 1;
+        const v = drag[s.name] ?? s.value;
+        return (
+          <label key={s.name} className="slider-row">
+            <span className="slider-name">{s.name}</span>
+            <input
+              type="range"
+              min={s.min}
+              max={s.max}
+              step={step}
+              value={v}
+              onChange={(e) => {
+                const nv = Number(e.target.value);
+                setDrag((d) => ({ ...d, [s.name]: nv }));
+                onSlider(s.name, nv);
+              }}
+              onPointerUp={() => setDrag((d) => { const { [s.name]: _, ...rest } = d; return rest; })}
+              onKeyUp={() => setDrag((d) => { const { [s.name]: _, ...rest } = d; return rest; })}
+            />
+            <span className="slider-val">{fmt(v, step)}</span>
+          </label>
+        );
+      })}
+    </div>
   );
 }
 
@@ -130,11 +251,16 @@ export default function ResultsPanel({
   onInput,
   onEof,
   onStop,
+  onSlider,
+  onSlidersReset,
+  live,
   needsMain,
   onAddMain,
+  onExampleMain,
   result,
   error,
   onJump,
+  code,
   next,
   onNext,
 }: Props) {
@@ -146,8 +272,9 @@ export default function ResultsPanel({
         </div>
         <p className="run-help">
           A program starts in <code>fn main()</code>. Task code is a set of functions, so to try them out add a{" "}
-          <code>main</code> that calls them and prints the results with <code>println!</code>. The checker ignores{" "}
-          <code>main</code>, so you can leave it in.
+          <code>main</code> that calls them and prints the results with <code>println!</code>. The button below adds an
+          example <code>main</code> that already calls every function of this task — change its values freely. The
+          checker ignores <code>main</code>, so you can leave it in.
         </p>
         <button className="primary" onClick={onAddMain}>
           + Add a main() to my code
@@ -199,7 +326,7 @@ export default function ResultsPanel({
   if (mode === "run") {
     const panicked = !!cons?.chunks.some((c) => c.stream === "stderr" && c.text.includes("panicked"));
     return (
-      <div className={`results ${running ? "stale" : ""}`}>
+      <div className={`results ${running && !live ? "stale" : ""}`}>
         <div className="results-head">
           {result.timed_out ? (
             <span className="pill bad">⏱ compiling timed out</span>
@@ -213,6 +340,8 @@ export default function ResultsPanel({
             <span className="pill warn">■ stopped</span>
           ) : cons.exitCode === 0 ? (
             <span className="pill good">▶ finished (exit code 0)</span>
+          ) : findPanic(cons, code)?.todo ? (
+            <span className="pill warn">✏️ stopped at a todo!() — write that function next</span>
           ) : (
             <span className="pill bad">
               ✗ {panicked ? "panicked" : "failed"} (exit code {cons.exitCode ?? "?"})
@@ -227,7 +356,31 @@ export default function ResultsPanel({
           )}
         </div>
         {diagList}
-        {cons && <Console cons={cons} onInput={onInput} onEof={onEof} />}
+        {cons && !cons.running && <PanicHelp cons={cons} code={code} onJump={onJump} />}
+        {cons && <Sliders sliders={cons.sliders} onSlider={onSlider} onReset={onSlidersReset} />}
+        {cons?.visuals.map((v, k) =>
+          v.kind === "plot" ? <Plot key={k} {...v} /> : v.kind === "images" ? <ImageGrid key={k} {...v} /> : null,
+        )}
+        {cons && (cons.chunks.length > 0 || cons.running || cons.visuals.length === 0) && (
+          <Console cons={cons} onInput={onInput} onEof={onEof} />
+        )}
+        <div className="run-foot">
+          {onExampleMain ? (
+            <>
+              <span>
+                Your <code>main()</code> only prints a greeting, so none of your functions ran.
+              </span>
+              <button className="small primary" onClick={onExampleMain}>
+                Use the example main() that calls them
+              </button>
+            </>
+          ) : (
+            <span>
+              <b>▶ Run</b> runs only <code>fn main()</code> — call your functions there to see their results.{" "}
+              <b>✓ Check solution</b> tests them against the task.
+            </span>
+          )}
+        </div>
         {!result.compiled && result.diagnostics.length === 0 && result.log && <pre className="diag error">{result.log.slice(-4000)}</pre>}
       </div>
     );

@@ -1,5 +1,7 @@
 # 🦀 Learn Rust with Boti
 
+<p align="center"><img src="docs/showcase.svg" width="100%" alt="Things you build in the course: tune a PID motor controller with a slider, equalize and edge-detect camera images, lock a camera gimbal onto a target"></p>
+
 A desktop learning app that walks through **The Rust Programming Language** book chapter by chapter, with examples from embedded firmware, control systems, computational imaging and biomedical signal processing. The hardware chapter targets the **ESP32-C3 SuperMini**.
 
 Each concept has:
@@ -34,11 +36,15 @@ content/
     starter.rs                code the learner starts from
     check.rs                  hidden integration tests (use task::*;)
     cheatsheet.json           entries unlocked on completion
+    demo.rs                   example fn main() for the Run button: sliders, charts, images, ✓ checks
 src/                          React UI (Vite + TypeScript)
   visuals/                    interactive diagram components
 src-tauri/src/runner.rs       writes the task into a cargo project, runs `cargo test`, parses results
 tools/solutions/<id>.rs       reference solutions (not shipped to the UI)
+src-tauri/src/boti_prelude.rs the boti module (slider, chart, images) appended to every program
 tools/verify-lessons.mjs      QA: every solution passes, every starter fails
+tools/verify-demos.mjs        QA: every demo.rs runs with its solution and compiles with its starter
+docs/showcase.svg             the animated banner at the top of this page
 ```
 
 ## Writing a lesson
@@ -58,16 +64,23 @@ Tests can draw results by writing JSON into `$VIZ_OUT/<name>.json`:
 `{"kind":"plot", "series":[{"name":"…","data":[…]}], "hlines":[…]}` or
 `{"kind":"images", "images":[{"label":"…","width":w,"height":h,"pixels":[0..255]}]}`.
 
+In `demo.rs` (the ▶ Run example), a program draws with the `boti` module:
+`boti::slider("kp", 0.02, 0.0, 0.1)` returns a slider's value (moving it re-runs the program),
+`boti::chart("Speed").line("ω", &v).hline(1000.0, "setpoint").show()` draws a line chart, and
+`boti::images("Edges").image("input", w, h, &pixels).show()` shows grayscale images.
+
 After adding or changing a lesson:
 
 ```powershell
 node tools/verify-lessons.mjs
+node tools/verify-demos.mjs
 ```
 
 ## Status
 
 - ✅ App shell, slide engine, task runner, cheat sheet, notes, progress
-- ✅ Chapter 1 (intro) and Chapter 3 (3 concepts with tasks)
-- ⏳ Chapters 2, 4–22: outline only (shown as "soon")
-- ⏳ rust-analyzer integration (autocomplete); compiler errors already show inline
-- ⏳ Chapter 22: `no_std` builds for `riscv32imc-unknown-none-elf` and flashing via espflash
+- ✅ All 22 chapters: 40 concepts with slides, 39 tasks with hidden tests and reference solutions
+- ✅ Interactive ▶ Run: live console with input, sliders, charts and images from your own code
+- ✅ rust-analyzer autocomplete, hover docs and live errors (one-click install if missing)
+- ⏳ Chapter 22 on real hardware: the tasks run on your PC against simulated pins and ADCs; building for
+  `riscv32imc-unknown-none-elf` and flashing an ESP32-C3 with espflash is explained in the slides, but not yet a button in the app

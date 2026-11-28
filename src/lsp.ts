@@ -6,6 +6,8 @@
 
 import * as monaco from "monaco-editor";
 import { LspTransport, lspConnect, lspInstall } from "./backend";
+// the boti module (charts, sliders) the runner appends to every program, so `boti::` completes here too
+import BOTI_PRELUDE from "../src-tauri/src/boti_prelude.rs?raw";
 
 export type LspStatus = "off" | "starting" | "indexing" | "ready" | "missing" | "installing" | "error";
 
@@ -166,7 +168,7 @@ class RustLsp {
     } else if (m.method === "textDocument/publishDiagnostics") {
       if (!this.model || !sameUri(m.params.uri, this.uri)) return;
       const markers = (m.params.diagnostics ?? [])
-        .filter((d: Json) => (d.severity ?? 1) <= 2)
+        .filter((d: Json) => (d.severity ?? 1) <= 2 && d.range.start.line < this.model!.getLineCount())
         .map((d: Json) => ({
           ...toRange(d.range),
           severity: d.severity === 2 ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Error,
@@ -196,7 +198,7 @@ class RustLsp {
   }
   private sync() {
     if (!this.model || !this.transport || !this.active) return; // nothing before `initialized`
-    const text = this.model.getValue();
+    const text = this.model.getValue() + "\n" + BOTI_PRELUDE; // appended: positions in the learner's code don't move
     this.version++;
     if (!this.opened) {
       this.opened = true;

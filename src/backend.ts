@@ -51,6 +51,7 @@ export type VizData =
       yLabel?: string;
       series: { name: string; data: (number | null)[]; step?: boolean }[];
       hlines?: { y: number; label?: string }[];
+      xRange?: [number, number];
     }
   | {
       kind: "images";
@@ -141,6 +142,7 @@ export async function startProgram(
   taskId: string,
   code: string,
   onEvent: (e: ProgramEvent) => void,
+  sliders: Record<string, number> = {},
 ): Promise<{ result: RunResult; session: ProgramSession | null }> {
   stopListening?.();
   stopListening = null;
@@ -166,7 +168,7 @@ export async function startProgram(
     stopListening = unlisten;
     let result: RunResult;
     try {
-      result = await invoke<RunResult>("start_program", { taskId, code });
+      result = await invoke<RunResult>("start_program", { taskId, code, sliders });
     } catch (e) {
       unlisten();
       throw e;
@@ -189,7 +191,7 @@ export async function startProgram(
   }
 
   // dev server: poll for output
-  const result = await api<RunResult>("/api/program/start", { task_id: taskId, lib_rs: code });
+  const result = await api<RunResult>("/api/program/start", { task_id: taskId, lib_rs: code, sliders });
   if (result.run_id == null) return { result, session: null };
   const id = result.run_id;
   let from = 0;
