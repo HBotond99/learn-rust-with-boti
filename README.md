@@ -13,7 +13,19 @@ Each concept has:
 
 A progress bar across the top shows how far into the book you are.
 
-## Run it
+## Install (Windows 10/11, 64-bit)
+
+1. **Download the installer.** Open the [latest release](https://github.com/HBotond99/learn-rust-with-boti/releases/latest) and download `Learn-Rust-with-Boti_<version>_x64-setup.exe`. The `.zip` holds the same installer plus a READ ME FIRST.txt.
+2. **Run it.** Windows may show *"Windows protected your PC"* because the installer isn't code-signed: click **More info → Run anyway**. No admin rights are needed. It adds a Start-menu entry and an uninstaller (Settings → Apps). Installing over an older version keeps your progress, notes and code.
+3. **Install Rust once** (about 10 minutes). The slides work without it, but ▶ Run and ✓ Check solution compile your code with your own Rust toolchain:
+   - download and run `rustup-init.exe` from [rustup.rs](https://rustup.rs), pressing Enter to accept the defaults;
+   - if it offers the **Visual Studio C++ Build Tools**, say yes (Rust needs them on Windows);
+   - back in the app, press **Check again**. The app shows these steps too while Rust is missing.
+4. **Optional: smart autocomplete.** When the editor toolbar shows *"basic autocomplete · install smart"*, click it once to install rust-analyzer (1–2 minutes).
+
+Then pick a chapter in the sidebar, read the slides, switch to **Task**, and press **▶ Run → Add a main() to my code** to get the task's interactive tryout.
+
+## Build from source
 
 Requirements: [Rust](https://rustup.rs) (stable) and Node.js 20+.
 
