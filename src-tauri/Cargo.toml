@@ -1,6 +1,7 @@
 [package]
 name = "learn-rust-with-boti"
 version = "0.1.0"
+license = "GPL-3.0-or-later"
 description = "Learn Rust with Boti - an interactive course built around the Rust book"
 authors = ["Boti"]
 edition = "2024"

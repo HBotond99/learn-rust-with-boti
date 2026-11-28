@@ -84,3 +84,12 @@ node tools/verify-demos.mjs
 - ✅ rust-analyzer autocomplete, hover docs and live errors (one-click install if missing)
 - ⏳ Chapter 22 on real hardware: the tasks run on your PC against simulated pins and ADCs; building for
   `riscv32imc-unknown-none-elf` and flashing an ESP32-C3 with espflash is explained in the slides, but not yet a button in the app
+
+## License
+
+Copyright (C) 2026 HBotond99
+
+Learn Rust with Boti is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. It is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; see the [LICENSE](LICENSE) file for details.
